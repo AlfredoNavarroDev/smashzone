@@ -30,6 +30,7 @@ import { listarPaquetes } from '../../api/paquetes';
 import { listarInventario } from '../../api/inventario';
 import { listarReservas, crearReserva, cambiarEstadoReserva } from '../../api/reservas';
 import { procesarPago } from '../../api/pagos';
+import { buildCulqiCheckoutSettings, isCulqiPublicKeyConfigured, readCulqiResult } from '../../api/culqi';
 import { Preloader } from '../../components/keltic/Preloader';
 import {
   ShatterCanvas,
@@ -105,7 +106,6 @@ export const SmashZone3D: React.FC = () => {
   const [estadoReservaFiltro] = useState<EstadoReservaNombre | ''>('');
   const [reservaPendientePago, setReservaPendientePago] =
     useState<ReservaDetalleDTO | null>(null);
-  const [culqiModoSim, setCulqiModoSim] = useState<'ok' | 'declined'>('ok');
   const [voucherEmitido, setVoucherEmitido] = useState<VoucherDTO | null>(null);
 
   // Modales
@@ -379,37 +379,62 @@ export const SmashZone3D: React.FC = () => {
     }
   };
 
-  const handlePagarConCulqi = async (reservaId: string) => {
+  const handlePagarConCulqi = (reservaId: string, montoTotal: number) => {
     setBannerMessage(null);
-    try {
-      const tokenSimulado =
-        culqiModoSim === 'ok'
-          ? `tkn_live_ok_${Math.random().toString(36).slice(2, 10)}`
-          : 'tkn_test_declined_insufficient_funds';
 
-      const voucher = await procesarPago(
-        {
-          idReserva: reservaId,
-          idMetodoPago: 1,
-          culqiToken: tokenSimulado,
-        },
-        currentUser,
-        token
-      );
-
-      setVoucherEmitido(voucher);
-      setReservaPendientePago(null);
-      await cargarTodo();
-      setSmashSignal((s) => s + 1);
+    const culqi = window.Culqi;
+    if (!culqi) {
       setBannerMessage({
-        type: 'success',
-        text: `¡Pago aprobado (${voucher.transaccionRef})! Sesión Confirmada.`,
+        type: 'error',
+        text: 'No se pudo cargar la pasarela de pagos. Revisa tu conexión e intenta de nuevo.',
       });
-    } catch (err) {
-      if (err instanceof ApiDomainError) {
-        setBannerMessage({ type: 'error', text: err.message });
-      }
+      return;
     }
+
+    const publicKey = import.meta.env.VITE_CULQI_PUBLIC_KEY;
+    if (!isCulqiPublicKeyConfigured(publicKey)) {
+      setBannerMessage({
+        type: 'error',
+        text: 'Falta configurar VITE_CULQI_PUBLIC_KEY en el .env del Frontend con tu llave pública de Culqi.',
+      });
+      return;
+    }
+
+    culqi.publicKey = publicKey;
+    culqi.settings(buildCulqiCheckoutSettings(montoTotal, reservaId));
+
+    window.culqi = async () => {
+      const resultado = readCulqiResult(window.Culqi ?? {});
+      if (resultado.type === 'cancelled') return;
+
+      if (resultado.type === 'error') {
+        setBannerMessage({ type: 'error', text: resultado.message });
+        return;
+      }
+
+      try {
+        const voucher = await procesarPago(
+          { idReserva: reservaId, idMetodoPago: 1, culqiToken: resultado.tokenId },
+          currentUser,
+          token
+        );
+
+        setVoucherEmitido(voucher);
+        setReservaPendientePago(null);
+        await cargarTodo();
+        setSmashSignal((s) => s + 1);
+        setBannerMessage({
+          type: 'success',
+          text: `¡Pago aprobado (${voucher.transaccionRef})! Sesión Confirmada.`,
+        });
+      } catch (err) {
+        if (err instanceof ApiDomainError) {
+          setBannerMessage({ type: 'error', text: err.message });
+        }
+      }
+    };
+
+    culqi.open();
   };
 
   const currentStageLabel =
@@ -1362,29 +1387,28 @@ export const SmashZone3D: React.FC = () => {
                           Pago con Tarjeta (Reserva #
                           {reservaPendientePago.id.slice(0, 8)})
                         </label>
-                        <select
-                          className="keltic-select"
-                          value={culqiModoSim}
-                          onChange={(e) =>
-                            setCulqiModoSim(
-                              e.target.value as 'ok' | 'declined'
-                            )
-                          }
+                        <p
+                          style={{
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: '0.75rem',
+                            opacity: 0.7,
+                            margin: 0,
+                          }}
                         >
-                          <option value="ok">
-                            💳 Tarjeta Visa 4242 (Pago Aprobado)
-                          </option>
-                          <option value="declined">
-                            ⚠️ Tarjeta sin fondos (Simular Rechazo)
-                          </option>
-                        </select>
+                          Se abrirá el checkout de Culqi (modo prueba). Usa
+                          4111 1111 1111 1111 para aprobar o 4000 0000 0000
+                          0002 para simular un rechazo.
+                        </p>
                       </div>
                       <button
                         type="button"
                         className="btn-keltic-primary"
                         style={{ width: '100%', justifyContent: 'center' }}
                         onClick={() =>
-                          handlePagarConCulqi(reservaPendientePago.id)
+                          handlePagarConCulqi(
+                            reservaPendientePago.id,
+                            reservaPendientePago.montoTotal
+                          )
                         }
                       >
                         <CreditCard size={15} /> PAGAR Y EMITIR VOUCHER
