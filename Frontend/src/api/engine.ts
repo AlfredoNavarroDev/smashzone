@@ -432,7 +432,8 @@ export function getEngineMode(): 'LIVE_API' | 'SIMULATION_ENGINE' {
 export async function tryFetchLive<T>(
   path: string,
   options: RequestInit = {},
-  token?: string | null
+  token?: string | null,
+  timeoutMs = 900
 ): Promise<{ handled: true; data: T } | { handled: false }> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -443,7 +444,7 @@ export async function tryFetchLive<T>(
   }
 
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 900)
+  const timeout = setTimeout(() => controller.abort(), timeoutMs)
 
   try {
     const res = await fetch(`${API_BASE_URL}${path}`, {
