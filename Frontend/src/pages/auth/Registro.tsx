@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import * as authApi from '../../api/auth'
-import { Button, Card, Field } from '../../components/ui'
 import { useAuth } from '../../context/useAuth'
+import './Login.css'
+import HammerTear from '../../components/ui/HammerTear'
 
 export default function Registro() {
   const { login } = useAuth()
@@ -11,7 +12,7 @@ export default function Registro() {
   const [error, setError] = useState('')
   const [cargando, setCargando] = useState(false)
 
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
+  const set = (k: keyof typeof form) => (e: ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }))
 
   async function onSubmit(e: FormEvent) {
@@ -34,27 +35,47 @@ export default function Registro() {
   }
 
   return (
-    <div className="auth-page">
-      <Card title="Crear cuenta" className="auth-card">
-        <form onSubmit={onSubmit} className="form">
-          <div className="grid-2">
-            <Field label="Nombre"><input value={form.nombre} onChange={set('nombre')} required maxLength={100} /></Field>
-            <Field label="Apellido"><input value={form.apellido} onChange={set('apellido')} required maxLength={100} /></Field>
-          </div>
-          <Field label="Email"><input type="email" value={form.email} onChange={set('email')} required autoComplete="email" /></Field>
-          <Field label="Teléfono (opcional)"><input value={form.telefono} onChange={set('telefono')} maxLength={20} /></Field>
-          <Field label="Contraseña">
-            <input type="password" value={form.password} onChange={set('password')} required minLength={8} autoComplete="new-password" />
-            <small className="muted">Mínimo 8 caracteres, con mayúscula, minúscula y número.</small>
-          </Field>
-          <Field label="Confirmar contraseña">
-            <input type="password" value={form.confirmar} onChange={set('confirmar')} required autoComplete="new-password" />
-          </Field>
-          {error && <p role="alert" className="form-error">{error}</p>}
-          <Button type="submit" disabled={cargando}>{cargando ? 'Creando…' : 'Registrarme'}</Button>
-        </form>
-        <p className="muted">¿Ya tienes cuenta? <Link to="/login">Inicia sesión</Link></p>
-      </Card>
+    <div className="login-scene">
+      <HammerTear />
+      <header className="login-brand">
+        <img src="/images/icon/image.png" alt="SmashZone" />
+      </header>
+      <main className="login-content">
+        <div className="login-panel">
+          <h1>Crear cuenta</h1>
+          <form onSubmit={onSubmit} className="login-form">
+            <div className="login-grid-2">
+              <label className="login-field">
+                <span>Nombre</span>
+                <input value={form.nombre} onChange={set('nombre')} required maxLength={100} autoComplete="given-name" />
+              </label>
+              <label className="login-field">
+                <span>Apellido</span>
+                <input value={form.apellido} onChange={set('apellido')} required maxLength={100} autoComplete="family-name" />
+              </label>
+            </div>
+            <label className="login-field">
+              <span>Email</span>
+              <input type="email" value={form.email} onChange={set('email')} required autoComplete="email" placeholder="tu@correo.com" />
+            </label>
+            <label className="login-field">
+              <span>Teléfono (opcional)</span>
+              <input value={form.telefono} onChange={set('telefono')} maxLength={20} autoComplete="tel" placeholder="999 888 777" />
+            </label>
+            <label className="login-field">
+              <span>Contraseña</span>
+              <input type="password" value={form.password} onChange={set('password')} required minLength={8} autoComplete="new-password" placeholder="Mínimo 8 caracteres" />
+            </label>
+            <label className="login-field">
+              <span>Confirmar contraseña</span>
+              <input type="password" value={form.confirmar} onChange={set('confirmar')} required autoComplete="new-password" placeholder="Repite tu contraseña" />
+            </label>
+            {error && <p role="alert" className="login-error">{error}</p>}
+            <button className="login-submit" type="submit" disabled={cargando}><span>{cargando ? 'Creando…' : 'Registrarme'}</span></button>
+          </form>
+          <p className="login-register-link">¿Ya tienes cuenta? <Link to="/login">Inicia sesión</Link></p>
+        </div>
+      </main>
     </div>
   )
 }
