@@ -32,6 +32,7 @@ import { listarReservas, crearReserva, cambiarEstadoReserva } from '../../api/re
 import { procesarPago } from '../../api/pagos';
 import { buildCulqiCheckoutSettings, isCulqiPublicKeyConfigured, readCulqiResult } from '../../api/culqi';
 import { calcularTotalMostrado } from './reservaTotal';
+import { EXTRAS_CARRITO_INICIAL } from './extrasCarrito';
 import { Preloader } from '../../components/keltic/Preloader';
 import {
   ShatterCanvas,
@@ -92,10 +93,9 @@ export const SmashZone3D: React.FC = () => {
   const [notasEspeciales, setNotasEspeciales] = useState<string>(
     'Playlist Heavy Metal / Industrial + Mazo de Demolición 5kg'
   );
-  const [extrasCarrito, setExtrasCarrito] = useState<Record<number, number>>({
-    1: 1,
-    4: 1,
-  });
+  const [extrasCarrito, setExtrasCarrito] = useState<Record<number, number>>(
+    EXTRAS_CARRITO_INICIAL
+  );
 
   // Sub-pestañas en el Capítulo 4 (100% enfocadas en el cliente)
   const [finalStageTab, setFinalStageTab] = useState<
