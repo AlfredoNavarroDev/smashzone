@@ -31,6 +31,7 @@ import { listarInventario } from '../../api/inventario';
 import { listarReservas, crearReserva, cambiarEstadoReserva } from '../../api/reservas';
 import { procesarPago } from '../../api/pagos';
 import { buildCulqiCheckoutSettings, isCulqiPublicKeyConfigured, readCulqiResult } from '../../api/culqi';
+import { calcularTotalMostrado } from './reservaTotal';
 import { Preloader } from '../../components/keltic/Preloader';
 import {
   ShatterCanvas,
@@ -317,6 +318,11 @@ export const SmashZone3D: React.FC = () => {
     const montoTotal = Number((montoPaquete + montoExtras).toFixed(2));
     return { items, montoPaquete, montoExtras, montoTotal };
   }, [extrasCarrito, inventario, paqueteSeleccionado]);
+
+  const totalMostrado = calcularTotalMostrado(
+    desgloseCarrito.montoTotal,
+    reservaPendientePago?.montoTotal
+  );
 
   const solapamientoDetectado = useMemo(() => {
     if (!salaSeleccionada) return null;
@@ -1369,7 +1375,7 @@ export const SmashZone3D: React.FC = () => {
                           color: 'var(--accent-volt)',
                         }}
                       >
-                        S/ {desgloseCarrito.montoTotal.toFixed(2)}
+                        S/ {totalMostrado.toFixed(2)}
                       </span>
                     </div>
                   </div>
@@ -1563,7 +1569,7 @@ export const SmashZone3D: React.FC = () => {
           PROGRESO DE SCROLL: {Math.round(scrollProgress * 100)}% • SOLO EL
           SCROLL MUEVE EL MAZO
         </div>
-        <div>TOTAL RESERVA: S/ {desgloseCarrito.montoTotal.toFixed(2)}</div>
+        <div>TOTAL RESERVA: S/ {totalMostrado.toFixed(2)}</div>
       </footer>
 
       {/* PISTA DE SCROLL DE 680VH */}
