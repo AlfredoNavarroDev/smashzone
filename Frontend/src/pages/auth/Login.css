@@ -39,6 +39,9 @@
 .login-submit:disabled { opacity: .6; cursor: wait; }
 .login-submit:focus-visible { outline: 2px solid #ffc59e; outline-offset: 4px; }
 .login-error { margin: 0; color: #ffb5a6; font-size: .85rem; }
+.login-register-link { margin: 18px 0 0; text-align: center; font-size: .85rem; color: #c9c3bd; }
+.login-register-link a { color: var(--login-orange); font-weight: 700; text-decoration: none; }
+.login-register-link a:hover, .login-register-link a:focus-visible { text-decoration: underline; }
 @media (min-height: 900px) and (min-width: 700px) {
   .login-scene { padding-top: 430px; }
   .login-brand { top: 54px; width: 410px; }

@@ -58,4 +58,9 @@ describe('Login', () => {
 
     expect(await screen.findByText('perfil')).toBeInTheDocument()
   })
+
+  it('enlaza a la página de registro', () => {
+    renderLogin(vi.fn())
+    expect(screen.getByRole('link', { name: 'Regístrate' })).toHaveAttribute('href', '/registro')
+  })
 })

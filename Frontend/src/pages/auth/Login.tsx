@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/useAuth'
 import './Login.css'
 import HammerTear from '../../components/ui/HammerTear'
@@ -51,6 +51,7 @@ export default function Login() {
             {error && <p role="alert" className="login-error">{error}</p>}
             <button className="login-submit" type="submit" disabled={cargando}><span>{cargando ? 'Ingresando…' : 'Ingresar'}</span></button>
           </form>
+          <p className="login-register-link">¿No tienes cuenta? <Link to="/registro">Regístrate</Link></p>
         </div>
       </main>
     </div>
