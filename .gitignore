@@ -18,6 +18,9 @@ dist-ssr/
 appsettings.Development.json
 appsettings.Local.json
 
+# ===== Herramientas de testing =====
+.playwright-mcp/
+
 # ===== Editors / OS =====
 .vscode/*
 !.vscode/extensions.json
