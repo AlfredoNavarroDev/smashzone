@@ -69,6 +69,8 @@
 .login-scene .login-tear-original.s2 .hammer-glint { animation: login-hammer-glint .62s ease-in-out both; }
 @keyframes login-hammer-glint { 0%, 100% { opacity: .15; } 55% { opacity: .9; } }
 .login-brand, .login-content { z-index: 1; }
+.login-back { position: fixed; top: 20px; left: 20px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; color: #f4f1eb; text-decoration: none; font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .8; transition: opacity .2s, transform .2s; }
+.login-back:hover, .login-back:focus-visible { opacity: 1; transform: translateX(-3px); }
 @media (min-height: 900px) and (min-width: 700px) { .login-scene .login-tear-original { height: 620px !important; } }
 @media (max-width: 600px) { .login-scene .login-tear-original { height: 430px !important; } .login-scene .login-tear-original .tpf-pin { width: 116px; height: 136px; } }
 .login-scene .login-tear-original.s3 .tpf-pin {

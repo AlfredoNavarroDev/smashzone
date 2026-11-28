@@ -36,6 +36,7 @@ export default function Registro() {
 
   return (
     <div className="login-scene">
+      <Link to="/" className="login-back" aria-label="Volver al inicio">← Inicio</Link>
       <HammerTear />
       <header className="login-brand">
         <img src="/images/icon/image.png" alt="SmashZone" />
