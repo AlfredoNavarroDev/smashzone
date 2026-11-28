@@ -10,24 +10,7 @@ const HEARTBEAT_MS = 60_000
 function usuarioGuardado(): Usuario | null {
   try {
     const raw = localStorage.getItem(USER_KEY)
-    if (raw && tokenStorage.get()) {
-      return JSON.parse(raw) as Usuario
-    }
-    // Usuario administrador por defecto para navegación fluida
-    const defaultAdmin: Usuario = {
-      id: 'usr-admin-alexis',
-      nombre: 'Alexis',
-      apellido: 'Admin',
-      email: 'admin@smashzone.pe',
-      telefono: '+51 987 654 321',
-      documentoIdentidad: '72345678',
-      rol: 'Admin',
-      activo: true,
-      fechaRegistro: '2026-01-10T08:00:00Z',
-    }
-    tokenStorage.set('jwt-demo-admin')
-    localStorage.setItem(USER_KEY, JSON.stringify(defaultAdmin))
-    return defaultAdmin
+    return raw && tokenStorage.get() ? (JSON.parse(raw) as Usuario) : null
   } catch {
     return null
   }
