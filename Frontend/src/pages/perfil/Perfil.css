@@ -160,6 +160,14 @@
 .perfil-fields input:hover { background: #171310; }
 .perfil-fields input:focus-visible { outline: 0; background: #171310; box-shadow: inset 0 0 0 2px #ff7024; }
 
+.perfil-reservas { display: flex; flex-direction: column; min-height: 0; }
+.perfil-reservas-lista { display: grid; gap: 10px; margin: 0 0 4px; padding: 0; list-style: none; max-height: 280px; overflow-y: auto; }
+.perfil-reserva-item { padding: 12px 14px; background: linear-gradient(110deg,#ffffff0e,#ffffff03); clip-path: polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px); }
+.perfil-reserva-cabecera { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.perfil-reserva-cabecera strong { color: #fff; font-size: .88rem; }
+.perfil-reserva-cabecera span { color: #ff7024; font-size: .66rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.perfil-reserva-detalle { display: flex; flex-wrap: wrap; gap: 10px; color: #c9beb5; font-size: .74rem; }
+
 @media (max-width: 700px) {
   .perfil-page { min-height: 100dvh; padding: 10px; }
   .perfil-shard { width: min(100%, 490px); height: auto; min-height: calc(100dvh - 76px); display: block; padding: 30px 36px 40px; -webkit-mask-image: url('/images/glass/panel-tall-v2.png'); mask-image: url('/images/glass/panel-tall-v2.png'); }

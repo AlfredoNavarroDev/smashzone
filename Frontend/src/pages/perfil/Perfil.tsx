@@ -1,7 +1,10 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ShardIconLink from '../../components/ui/ShardIconLink'
 import * as authApi from '../../api/auth'
+import { listarReservas } from '../../api/reservas'
+import { tokenStorage } from '../../api/http'
+import type { ReservaDetalleDTO } from '../../types/api.types'
 import { useAuth } from '../../context/useAuth'
 import CRTWarp from '../../components/ui/CRTWarp'
 import './Perfil.css'
@@ -57,18 +60,31 @@ export default function Perfil() {
   const navigate = useNavigate()
   const [datos, setDatos] = useState({ nombre: usuario?.nombre ?? '', apellido: usuario?.apellido ?? '', telefono: usuario?.telefono ?? '' })
   const [pwd, setPwd] = useState({ actual: '', nueva: '' })
-  const [vista, setVista] = useState<'datos' | 'editar' | 'clave'>('datos')
+  const [vista, setVista] = useState<'datos' | 'editar' | 'clave' | 'reservas'>('datos')
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null)
   const [guardando, setGuardando] = useState(false)
+  const [reservas, setReservas] = useState<ReservaDetalleDTO[]>([])
+  const [cargandoReservas, setCargandoReservas] = useState(false)
+  const [errorReservas, setErrorReservas] = useState('')
   const nombreCompleto = [usuario?.nombre, usuario?.apellido].filter(Boolean).join(' ') || 'Mi cuenta'
   const esAdmin = usuario?.rol?.toLowerCase() === 'admin'
 
-  function cambiarVista(siguiente: 'datos' | 'editar' | 'clave') {
+  function cambiarVista(siguiente: 'datos' | 'editar' | 'clave' | 'reservas') {
     if (siguiente === 'editar') setDatos({ nombre: usuario?.nombre ?? '', apellido: usuario?.apellido ?? '', telefono: usuario?.telefono ?? '' })
     if (siguiente !== 'clave') setPwd({ actual: '', nueva: '' })
     setMensaje(null)
     setVista(siguiente)
   }
+
+  useEffect(() => {
+    if (vista !== 'reservas' || !usuario) return
+    setCargandoReservas(true)
+    setErrorReservas('')
+    listarReservas({ ...usuario, fechaRegistro: usuario.fechaRegistro ?? new Date().toISOString() }, '', tokenStorage.get())
+      .then(setReservas)
+      .catch((err) => setErrorReservas(err instanceof Error ? err.message : 'No se pudieron cargar tus reservas.'))
+      .finally(() => setCargandoReservas(false))
+  }, [vista, usuario])
 
   async function guardar(e: FormEvent) {
     e.preventDefault()
@@ -154,6 +170,7 @@ export default function Perfil() {
               <div><dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2" /><path d="M10 18h4" /></svg> Teléfono</dt><dd>{usuario?.telefono || 'Sin registrar'}</dd></div>
             </dl>
             <button className="perfil-security" type="button" onClick={() => cambiarVista('clave')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" /></svg><span><strong>Contraseña</strong><small>Cambiar clave de acceso</small></span><span className="perfil-security-arrow" aria-hidden="true">↗</span></button>
+            {!esAdmin && <button className="perfil-security" type="button" aria-label="Mis reservas" onClick={() => cambiarVista('reservas')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg><span><strong>Mis reservas</strong><small>Ver historial de reservas</small></span><span className="perfil-security-arrow" aria-hidden="true">↗</span></button>}
           </div>}
 
           {vista === 'editar' && <form className="perfil-form" onSubmit={guardar}>
@@ -173,6 +190,28 @@ export default function Perfil() {
             </div>
             <div className="perfil-actions"><button className="perfil-action-primary" type="submit" disabled={guardando}>{guardando ? 'Actualizando…' : 'Actualizar contraseña'} <span aria-hidden="true">↗</span></button><button className="perfil-action-secondary" type="button" onClick={() => cambiarVista('datos')}>Cancelar</button></div>
           </form>}
+
+          {vista === 'reservas' && <div className="perfil-reservas">
+            {cargandoReservas && <p>Cargando tus reservas…</p>}
+            {!cargandoReservas && errorReservas && <p role="alert" className="perfil-message perfil-message-error">{errorReservas}</p>}
+            {!cargandoReservas && !errorReservas && reservas.length === 0 && <p>Aún no tienes reservas registradas.</p>}
+            {!cargandoReservas && !errorReservas && reservas.length > 0 && <ul className="perfil-reservas-lista">
+              {reservas.map((r) => (
+                <li key={r.id} className="perfil-reserva-item">
+                  <div className="perfil-reserva-cabecera">
+                    <strong>{r.nombreSala}</strong>
+                    <span>{r.estado}</span>
+                  </div>
+                  <div className="perfil-reserva-detalle">
+                    <span>{r.nombrePaquete}</span>
+                    <span>{new Date(r.fechaHoraInicio).toLocaleString()}</span>
+                    <span>S/ {r.montoTotal.toFixed(2)}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>}
+            <div className="perfil-actions"><button className="perfil-action-secondary" type="button" onClick={() => cambiarVista('datos')}>Volver</button></div>
+          </div>}
         </div>
       </div>
       </div>
