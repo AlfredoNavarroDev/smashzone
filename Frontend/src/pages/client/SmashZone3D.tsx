@@ -8,6 +8,7 @@ import {
   CreditCard,
   Flame,
   Hammer,
+  LogOut,
   Shield,
   UserCheck,
   Users,
@@ -1661,6 +1662,24 @@ export const SmashZone3D: React.FC = () => {
                   {currentUser.rol === 'Admin'
                     ? 'IR AL PANEL DE CONTROL ADMINISTRATIVO →'
                     : 'IR A LA CONSOLA DE OPERACIONES STAFF →'}
+                </button>
+              </div>
+            )}
+
+            {isAuthenticated && (
+              <div style={{ marginTop: '1.2rem', paddingTop: '0.8rem', borderTop: '1px solid var(--border-hairline)' }}>
+                <button
+                  type="button"
+                  className="btn-keltic-outline"
+                  style={{ width: '100%', padding: '0.65rem 1rem', fontSize: '0.78rem' }}
+                  onClick={() => {
+                    setAuthModalOpen(false);
+                    logout();
+                    navigate('/login', { replace: true });
+                  }}
+                >
+                  <LogOut size={14} />
+                  CERRAR SESIÓN
                 </button>
               </div>
             )}

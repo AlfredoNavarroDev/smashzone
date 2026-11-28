@@ -78,3 +78,15 @@ describe('Perfil - historial de reservas', () => {
     expect(await screen.findByText('Aún no tienes reservas registradas.')).toBeInTheDocument()
   })
 })
+
+describe('Perfil - cerrar sesión', () => {
+  it('cierra la sesión al hacer clic en el botón visible', async () => {
+    const user = userEvent.setup()
+    const logout = vi.fn()
+    renderPerfil(logout)
+
+    await user.click(screen.getByRole('button', { name: 'Cerrar sesiónSalir de tu cuenta' }))
+
+    expect(logout).toHaveBeenCalledTimes(1)
+  })
+})
