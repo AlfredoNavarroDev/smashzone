@@ -24,7 +24,8 @@ import {
   VoucherDTO,
 } from '../../types/api.types';
 import { ApiDomainError } from '../../api/engine';
-import * as authApi from '../../api/auth';
+import { tokenStorage } from '../../api/http';
+import { useAuth } from '../../context/useAuth';
 import { listarSalas } from '../../api/salas';
 import { listarPaquetes } from '../../api/paquetes';
 import { listarInventario } from '../../api/inventario';
@@ -33,6 +34,7 @@ import { procesarPago } from '../../api/pagos';
 import { buildCulqiCheckoutSettings, isCulqiPublicKeyConfigured, readCulqiResult } from '../../api/culqi';
 import { calcularTotalMostrado } from './reservaTotal';
 import { EXTRAS_CARRITO_INICIAL } from './extrasCarrito';
+import { resolverDestinoReservar } from './reservaAuthGate';
 import { Preloader } from '../../components/keltic/Preloader';
 import {
   ShatterCanvas,
@@ -42,9 +44,9 @@ import { CustomCursor } from '../../components/keltic/CustomCursor';
 import { RageRoom3DStage } from '../../components/keltic/RageRoom3DStage';
 
 const DEMO_ACCOUNTS: Record<RolNombre, { email: string; password: string }> = {
-  Cliente: { email: 'ana@correo.com', password: 'Password1!' },
-  Staff: { email: 'staff@smashzone.pe', password: 'Staff123!' },
-  Admin: { email: 'admin@smashzone.pe', password: 'Admin123!' },
+  Cliente: { email: 'cliente.demo@smashzone.pe', password: 'Cliente123!' },
+  Staff: { email: 'staff.demo@smashzone.pe', password: 'Staff123!' },
+  Admin: { email: 'admin@smashzone.com', password: 'Admin123!' },
 };
 
 function smoothstep(min: number, max: number, value: number): number {
@@ -52,8 +54,21 @@ function smoothstep(min: number, max: number, value: number): number {
   return x * x * (3 - 2 * x);
 }
 
+const VISITANTE_DEMO: UsuarioDTO = {
+  id: 'c0000000-0000-0000-0000-000000000003',
+  nombre: 'Ana',
+  apellido: 'García',
+  email: 'ana@correo.com',
+  telefono: '999888777',
+  documentoIdentidad: '70192834',
+  rol: 'Cliente',
+  activo: true,
+  fechaRegistro: '2026-10-05T18:20:00Z',
+};
+
 export const SmashZone3D: React.FC = () => {
   const navigate = useNavigate();
+  const { usuario: sesionReal, isAuthenticated, login, logout } = useAuth();
   const [booted, setBooted] = useState(false);
 
   // Progreso maestro del scroll (0.00 -> 1.00) controlado por Lenis
@@ -61,19 +76,17 @@ export const SmashZone3D: React.FC = () => {
   const lenisRef = useRef<Lenis | null>(null);
   const [smashSignal, setSmashSignal] = useState<number>(0);
 
-  // Autenticación y sesión
-  const [token, setToken] = useState<string | null>('jwt-smashzone-cliente');
-  const [currentUser, setCurrentUser] = useState<UsuarioDTO>({
-    id: 'c0000000-0000-0000-0000-000000000003',
-    nombre: 'Ana',
-    apellido: 'García',
-    email: 'ana@correo.com',
-    telefono: '999888777',
-    documentoIdentidad: '70192834',
-    rol: 'Cliente',
-    activo: true,
-    fechaRegistro: '2026-10-05T18:20:00Z',
-  });
+  // Autenticación y sesión: si ya hay una sesión real (ej. login previo en /login),
+  // la usamos; si no, mostramos una identidad de vitrina (sin token válido) solo para
+  // navegar el catálogo. Reservar/pagar exige sesión real (ver cambiarRolDemo).
+  const [token, setToken] = useState<string | null>(() =>
+    isAuthenticated ? tokenStorage.get() : null
+  );
+  const [currentUser, setCurrentUser] = useState<UsuarioDTO>(() =>
+    isAuthenticated && sesionReal
+      ? { ...sesionReal, fechaRegistro: sesionReal.fechaRegistro ?? new Date().toISOString() }
+      : VISITANTE_DEMO
+  );
 
   // Catálogo
   const [salas, setSalas] = useState<SalaDTO[]>([]);
@@ -194,16 +207,21 @@ export const SmashZone3D: React.FC = () => {
   const cambiarRolDemo = async (rol: RolNombre) => {
     try {
       const creds = DEMO_ACCOUNTS[rol];
-      const resp = await authApi.login(creds.email, creds.password);
-      setToken(resp.token);
-      setCurrentUser({ ...resp.usuario, fechaRegistro: resp.usuario.fechaRegistro ?? new Date().toISOString() });
+      // Usa el login real del AuthProvider (no una llamada propia) para que la sesión
+      // quede sincronizada con el resto de la app (Layout, guards, etc.) y el token
+      // real quede guardado donde todos los módulos de API lo esperan.
+      const usuario = await login(creds.email, creds.password);
+      setToken(tokenStorage.get());
+      setCurrentUser({ ...usuario, fechaRegistro: usuario.fechaRegistro ?? new Date().toISOString() });
       setFinalStageTab('reservar');
       scrollToProgress(0.92);
       triggerShatterBurst(window.innerWidth / 2, 90);
     } catch (err) {
-      if (err instanceof ApiDomainError) {
-        setBannerMessage({ type: 'error', text: err.message });
-      }
+      // login() del AuthProvider lanza ApiError (no ApiDomainError) en credenciales inválidas.
+      setBannerMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'No se pudo iniciar la demo de rol.',
+      });
     }
   };
 
@@ -347,9 +365,21 @@ export const SmashZone3D: React.FC = () => {
     });
   };
 
+  const irAReservarOLogin = () => {
+    if (resolverDestinoReservar(isAuthenticated) === 'login') {
+      navigate('/login', { state: { from: '/' } });
+      return;
+    }
+    setFinalStageTab('reservar');
+  };
+
   const handleCrearReserva = async (e: React.FormEvent) => {
     e.preventDefault();
     setBannerMessage(null);
+    if (resolverDestinoReservar(isAuthenticated) === 'login') {
+      navigate('/login', { state: { from: '/' } });
+      return;
+    }
     try {
       const extrasPayload = desgloseCarrito.items.map((x) => ({
         idItemExtra: x.item.id,
@@ -1043,7 +1073,7 @@ export const SmashZone3D: React.FC = () => {
                 <button
                   type="button"
                   className={`role-btn ${finalStageTab === 'reservar' ? 'is-selected' : ''}`}
-                  onClick={() => setFinalStageTab('reservar')}
+                  onClick={irAReservarOLogin}
                 >
                   2. Reservar y Pagar
                 </button>
@@ -1167,7 +1197,7 @@ export const SmashZone3D: React.FC = () => {
                   <button
                     type="button"
                     className="btn-keltic-primary"
-                    onClick={() => setFinalStageTab('reservar')}
+                    onClick={irAReservarOLogin}
                   >
                     CONTINUAR A FECHA Y PAGO (TOTAL: S/{' '}
                     {desgloseCarrito.montoTotal.toFixed(2)}) →
