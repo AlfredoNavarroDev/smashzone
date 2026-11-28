@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { useParams } from 'react-router-dom'
 import * as admin from '../../api/admin'
 import type { AdminUsuario, FiltroUsuarios, Paginado, Rol, UsuariosResumen } from '../../api/types'
 import { Badge, Button, Card } from '../../components/ui'
@@ -99,6 +100,7 @@ function RegistrosChart({ datos }: { datos: UsuariosResumen['registrosPorDia'] }
 
 export default function DashboardUsuarios() {
   const { usuario: yo } = useAuth()
+  const { id: idDesdeRuta } = useParams<{ id?: string }>()
   const [resumen, setResumen] = useState<UsuariosResumen | null>(null)
   const [roles, setRoles] = useState<Rol[]>([])
   const [lista, setLista] = useState<Paginado<AdminUsuario> | null>(null)
@@ -121,6 +123,11 @@ export default function DashboardUsuarios() {
   }, [filtro])
 
   useEffect(() => { admin.listarRoles().then(setRoles).catch(() => {}) }, [])
+  // Enlace directo desde otras vistas (ej. Bóvedas): abre el directorio ya filtrado por ese usuario.
+  useEffect(() => {
+    if (!idDesdeRuta) return
+    admin.obtenerUsuario(idDesdeRuta).then((u) => setTexto(u.email)).catch(() => {})
+  }, [idDesdeRuta])
   useEffect(() => {
     // Carga inicial + refresco periódico para que el estado "online" se mantenga al día.
     // eslint-disable-next-line react-hooks/set-state-in-effect

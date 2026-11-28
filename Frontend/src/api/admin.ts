@@ -116,6 +116,16 @@ export async function listarRoles(): Promise<Rol[]> {
   }
 }
 
+export async function obtenerUsuario(id: string): Promise<AdminUsuario> {
+  try {
+    return await get<AdminUsuario>(`/api/admin/usuarios/${id}`)
+  } catch {
+    const user = MOCK_USUARIOS.find((u) => u.id === id)
+    if (!user) throw new Error('Usuario no encontrado')
+    return user
+  }
+}
+
 export async function listarUsuarios(f: FiltroUsuarios): Promise<Paginado<AdminUsuario>> {
   try {
     const qs = new URLSearchParams()

@@ -37,6 +37,7 @@ export const App: React.FC = () => {
               <Route element={<RequireRole roles={['Admin']} />}>
                 <Route path="admin" element={<DashboardNegocio />} />
                 <Route path="admin/usuarios" element={<DashboardUsuarios />} />
+                <Route path="admin/usuarios/:id" element={<DashboardUsuarios />} />
                 <Route path="admin/catalogo" element={<DashboardCatalogo />} />
               </Route>
               <Route element={<RequireRole roles={['Admin', 'Staff']} />}>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { listarReservas, cambiarEstadoReserva } from '../../api/reservas';
 import { procesarPago } from '../../api/pagos';
 import type { ReservaDetalleDTO, UsuarioDTO } from '../../types/api.types';
@@ -92,7 +93,9 @@ export default function AdminSesiones() {
             {reservas.map((r) => (
               <tr key={r.id}>
                 <td>
-                  <strong style={{ color: '#fff' }}>{r.nombreCliente}</strong>
+                  <Link to={`/admin/usuarios/${r.idCliente}`} style={{ color: '#fff', fontWeight: 700, textDecoration: 'none' }}>
+                    {r.nombreCliente}
+                  </Link>
                   <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
                     #{r.id.slice(0, 8)}
                   </div>
