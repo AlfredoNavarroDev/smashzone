@@ -5,6 +5,7 @@ import Layout from './components/Layout'
 import SmashZone3D from './pages/client/SmashZone3D'
 import DashboardNegocio from './pages/admin/DashboardNegocio'
 import DashboardUsuarios from './pages/admin/DashboardUsuarios'
+import DashboardCatalogo from './pages/admin/DashboardCatalogo'
 import AdminSesiones from './pages/admin/AdminSesiones'
 import Perfil from './pages/perfil/Perfil'
 import Login from './pages/auth/Login'
@@ -36,6 +37,7 @@ export const App: React.FC = () => {
               <Route element={<RequireRole roles={['Admin']} />}>
                 <Route path="admin" element={<DashboardNegocio />} />
                 <Route path="admin/usuarios" element={<DashboardUsuarios />} />
+                <Route path="admin/catalogo" element={<DashboardCatalogo />} />
               </Route>
               <Route element={<RequireRole roles={['Admin', 'Staff']} />}>
                 <Route path="admin/sesiones" element={<AdminSesiones />} />

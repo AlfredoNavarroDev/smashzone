@@ -76,7 +76,7 @@
 .shell-admin .shell-nav {
   position: fixed; top: 26px; left: 50%; transform: translateX(-50%);
   z-index: 10; filter: drop-shadow(0 12px 22px #0008); isolation: isolate;
-  display: grid; grid-template-columns: repeat(3, 140px); grid-template-rows: 66px;
+  display: grid; grid-template-columns: repeat(4, 140px); grid-template-rows: 66px;
   flex: none; gap: 0; margin: 0; padding: 0; background: transparent;
 }
 .shell-admin .shell-nav a { position: relative; z-index: 2; justify-content: center; padding: 0 12px; gap: 9px; border: 0; border-radius: 0; color: #aaa7a3; font-size: .74rem; font-weight: 700; text-decoration: none; transition: color .25s; }
@@ -98,17 +98,21 @@
   top: 4px;
   bottom: 4px;
   left: 4px;
-  width: calc(33.33% - 4px);
+  width: calc(25% - 4px);
   background: linear-gradient(125deg, #ff852d, #ff641a 60%, #ed4208);
   clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
   transition: left .35s cubic-bezier(.22,1.12,.32,1), clip-path .35s ease;
 }
 .shell-nav-indicator[data-tab='1']::before {
-  left: calc(33.33% + 2px);
+  left: calc(25% + 2px);
   clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
 }
 .shell-nav-indicator[data-tab='2']::before {
-  left: calc(66.66% + 2px);
+  left: calc(50% + 2px);
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+.shell-nav-indicator[data-tab='3']::before {
+  left: calc(75% + 2px);
   clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%);
 }
 .shell-nav-indicator[data-visible='false'] { opacity: 0; }
@@ -133,7 +137,7 @@
 .shell-nav a:focus-visible, .shell-logout:focus-visible, .brand:focus-visible, .shell-account:focus-visible { outline: 2px solid #ff7024; outline-offset: 3px; }
 @media (max-width: 1080px) {
   .shell-admin .topbar { grid-template-columns: 1fr auto; gap: 10px; padding-bottom: 70px; }
-  .shell-admin .shell-nav { grid-column: 1 / -1; grid-row: 2; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: 48px; }
+  .shell-admin .shell-nav { grid-column: 1 / -1; grid-row: 2; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: 48px; }
   .shell-admin .topbar-user { grid-column: 2; grid-row: 1; }
   .shell-admin .brand { min-height: 58px; }
   .shell-admin .shell-nav { top: 104px; width: min(calc(100% - 48px), 420px); }
