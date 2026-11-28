@@ -160,22 +160,28 @@ export const SmashZone3D: React.FC = () => {
     actor = currentUser,
     filtroEst = estadoReservaFiltro
   ) => {
+    // Catálogo público: siempre debe cargar, sin depender de si hay sesión real.
     try {
-      const [salasData, paqData, invData, resData] = await Promise.all([
+      const [salasData, paqData, invData] = await Promise.all([
         listarSalas(),
         listarPaquetes(),
         listarInventario(),
-        listarReservas(actor, filtroEst, token),
       ]);
       setSalas(salasData);
       setPaquetes(paqData);
       setInventario(invData);
-      setReservas(resData);
-
     } catch (err) {
       if (err instanceof ApiDomainError) {
         setBannerMessage({ type: 'error', text: err.message });
       }
+    }
+
+    // "Mis reservas" requiere sesión real; un visitante sin login aún no la tiene
+    // (el token de demo por defecto no es válido contra el backend real).
+    try {
+      setReservas(await listarReservas(actor, filtroEst, token));
+    } catch {
+      setReservas([]);
     }
   };
 
