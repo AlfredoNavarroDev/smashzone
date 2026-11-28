@@ -112,6 +112,7 @@ public class ReservaService(SmashZoneDbContext db, IMapper mapper, TimeProvider 
     public async Task<List<ReservaDetalleDTO>> ListarAsync(Guid actorId, bool actorEsStaffOAdmin, string? estado)
     {
         var q = db.Reservas.AsNoTracking()
+            .Include(r => r.IdClienteNavigation)
             .Include(r => r.IdEstadoNavigation)
             .Include(r => r.IdSalaNavigation)
             .Include(r => r.IdPaqueteNavigation)
@@ -205,6 +206,7 @@ public class ReservaService(SmashZoneDbContext db, IMapper mapper, TimeProvider 
 
     private async Task<Reserva> CargarConEstado(Guid id) =>
         await db.Reservas
+            .Include(r => r.IdClienteNavigation)
             .Include(r => r.IdEstadoNavigation)
             .Include(r => r.IdSalaNavigation)
             .Include(r => r.IdPaqueteNavigation)

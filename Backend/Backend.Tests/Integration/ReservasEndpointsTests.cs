@@ -82,6 +82,29 @@ public class ReservasEndpointsTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task PostReservas_IncluyeNombresDeSalaPaqueteYDatosDelCliente()
+    {
+        var reg = await _f.CreateClient().PostAsJsonAsync("/api/auth/registro",
+            new RegistroDTO { Nombre = "Carla", Apellido = "Lopez", Email = "cli-datos@t.com", Password = "Password1!", Telefono = "999111222" });
+        Assert.Equal(HttpStatusCode.Created, reg.StatusCode);
+        var cliente = await ClienteAutenticado("cli-datos@t.com", "Password1!");
+
+        var crear = await cliente.PostAsJsonAsync("/api/reservas",
+            new CrearReservaDTO { IdSala = _sala.Id, IdPaquete = _paquete.Id, FechaHoraInicio = DateTime.UtcNow.AddDays(6), NumParticipantes = 2 });
+        Assert.Equal(HttpStatusCode.Created, crear.StatusCode);
+        var creada = await crear.Content.ReadFromJsonAsync<ReservaDetalleDTO>();
+
+        Assert.Equal(_sala.Nombre, creada!.NombreSala);
+        Assert.Equal(_paquete.Nombre, creada.NombrePaquete);
+        Assert.Equal("Carla Lopez", creada.NombreCliente);
+        Assert.Equal("cli-datos@t.com", creada.EmailCliente);
+        Assert.Equal("999111222", creada.TelefonoCliente);
+
+        var listada = (await cliente.GetFromJsonAsync<List<ReservaDetalleDTO>>("/api/reservas"))!.Single(r => r.Id == creada.Id);
+        Assert.Equal("Carla Lopez", listada.NombreCliente);
+    }
+
+    [Fact]
     public async Task GetHistorial_ComoCliente_Da403()
     {
         var reg = await _f.CreateClient().PostAsJsonAsync("/api/auth/registro",

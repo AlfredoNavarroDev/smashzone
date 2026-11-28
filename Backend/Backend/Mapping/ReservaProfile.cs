@@ -9,8 +9,11 @@ public class ReservaProfile : Profile
     public ReservaProfile()
     {
         CreateMap<Reserva, ReservaDetalleDTO>()
-            .ForMember(d => d.Sala, o => o.MapFrom(s => s.IdSalaNavigation.Nombre))
-            .ForMember(d => d.Paquete, o => o.MapFrom(s => s.IdPaqueteNavigation.Nombre))
+            .ForMember(d => d.NombreCliente, o => o.MapFrom(s => s.IdClienteNavigation.Nombre + " " + s.IdClienteNavigation.Apellido))
+            .ForMember(d => d.EmailCliente, o => o.MapFrom(s => s.IdClienteNavigation.Email))
+            .ForMember(d => d.TelefonoCliente, o => o.MapFrom(s => s.IdClienteNavigation.Telefono))
+            .ForMember(d => d.NombreSala, o => o.MapFrom(s => s.IdSalaNavigation.Nombre))
+            .ForMember(d => d.NombrePaquete, o => o.MapFrom(s => s.IdPaqueteNavigation.Nombre))
             .ForMember(d => d.Estado, o => o.MapFrom(s => s.IdEstadoNavigation.Nombre))
             .ForMember(d => d.MontoTotal, o => o.MapFrom(s => s.MontoPaquete + s.MontoExtras))
             .ForMember(d => d.Extras, o => o.MapFrom(s => s.DetallesReservaExtras));

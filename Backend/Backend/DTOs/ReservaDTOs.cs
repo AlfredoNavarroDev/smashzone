@@ -30,10 +30,13 @@ public class ReservaDetalleDTO
 {
     public Guid Id { get; set; }
     public Guid IdCliente { get; set; }
+    public string NombreCliente { get; set; } = "";
+    public string EmailCliente { get; set; } = "";
+    public string? TelefonoCliente { get; set; }
     public int IdSala { get; set; }
-    public string Sala { get; set; } = "";
+    public string NombreSala { get; set; } = "";
     public int IdPaquete { get; set; }
-    public string Paquete { get; set; } = "";
+    public string NombrePaquete { get; set; } = "";
     public string Estado { get; set; } = "";
     public DateTime FechaHoraInicio { get; set; }
     public DateTime FechaHoraFin { get; set; }
