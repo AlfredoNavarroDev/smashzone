@@ -1,4 +1,7 @@
-const BASE_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:5021'
+// Acepta tanto el origen como una URL terminada en /api.
+export const API_ORIGIN = (import.meta.env.VITE_API_URL || 'http://localhost:5021')
+  .replace(/\/+$/, '')
+  .replace(/\/api$/i, '')
 const TOKEN_KEY = 'smashzone.token'
 
 export class ApiError extends Error {
@@ -26,6 +29,7 @@ async function leerError(res: Response): Promise<string> {
   try {
     const body = await res.json()
     if (body?.errors) return Object.values<string[]>(body.errors).flat().join(' ')
+    if (body?.detail) return body.detail as string
     if (body?.title) return body.title as string
   } catch {
     /* cuerpo vacío o no JSON */
@@ -39,7 +43,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   const token = tokenStorage.get()
   if (token) headers.set('Authorization', `Bearer ${token}`)
 
-  const res = await fetch(`${BASE_URL}${path}`, { ...init, headers })
+  const res = await fetch(`${API_ORIGIN}${path}`, { ...init, headers })
 
   // 401 con sesión activa = token vencido o cuenta deshabilitada. En /auth/login es un error normal.
   if (res.status === 401 && token && !path.startsWith('/api/auth/login')) onUnauthorized?.()

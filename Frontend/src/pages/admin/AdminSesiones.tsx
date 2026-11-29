@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { listarReservas, cambiarEstadoReserva } from '../../api/reservas';
 import { procesarPago } from '../../api/pagos';
 import type { ReservaDetalleDTO, UsuarioDTO } from '../../types/api.types';
+import { tokenStorage } from '../../api/http';
 import { useAuth } from '../../context/useAuth';
 import './DashboardNegocio.css';
 
@@ -10,9 +11,10 @@ export default function AdminSesiones() {
   const { usuario } = useAuth();
   const [reservas, setReservas] = useState<ReservaDetalleDTO[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState('');
 
-  const token = localStorage.getItem('smashzone.token') || '';
-  const currentUser: UsuarioDTO = usuario
+  const token = tokenStorage.get();
+  const currentUser: UsuarioDTO | null = usuario
     ? {
         id: usuario.id,
         nombre: usuario.nombre,
@@ -24,27 +26,30 @@ export default function AdminSesiones() {
         activo: usuario.activo,
         fechaRegistro: usuario.fechaRegistro ?? new Date().toISOString(),
       }
-    : {
-        id: 'usr-admin-demo',
-        nombre: 'Admin',
-        apellido: 'SmashZone',
-        email: 'admin@smashzone.pe',
-        telefono: '999999999',
-        documentoIdentidad: '72345678',
-        rol: 'Admin',
-        activo: true,
-        fechaRegistro: new Date().toISOString(),
-      };
+    : null;
 
   const cargar = async () => {
     setCargando(true);
+    setError('');
     try {
+      if (!currentUser || !token) throw new Error('Inicia sesión para ver las reservas.');
       const data = await listarReservas(currentUser, undefined, token);
       setReservas(data);
-    } catch {
-      // fallback (motor de simulación) manejado dentro de listarReservas
+    } catch (err) {
+      setReservas([]);
+      setError(err instanceof Error ? err.message : 'No se pudieron cargar las reservas.');
     } finally {
       setCargando(false);
+    }
+  };
+
+  const ejecutar = async (operacion: () => Promise<unknown>) => {
+    setError('');
+    try {
+      await operacion();
+      await cargar();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo actualizar la reserva.');
     }
   };
 
@@ -72,6 +77,8 @@ export default function AdminSesiones() {
           {cargando ? 'Actualizando…' : 'Refrescar Sesiones'}
         </button>
       </div>
+
+      {error && <p role="alert" className="form-error">{error}</p>}
 
       <div className="keltic-table-wrap" style={{ background: 'rgba(15, 15, 18, 0.85)', border: '1px solid var(--border-hairline)', borderRadius: 4, padding: '1rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
@@ -120,14 +127,14 @@ export default function AdminSesiones() {
                         type="button"
                         className="btn-keltic-primary"
                         style={{ padding: '0.3rem 0.7rem', fontSize: '0.72rem' }}
-                        onClick={async () => {
+                        onClick={() => void ejecutar(async () => {
+                          if (!currentUser || !token) return;
                           await procesarPago(
                             { idReserva: r.id, idMetodoPago: 3, exitoso: true },
                             currentUser,
                             token
                           );
-                          await cargar();
-                        }}
+                        })}
                       >
                         Cobrar Caja
                       </button>
@@ -137,10 +144,10 @@ export default function AdminSesiones() {
                         type="button"
                         className="btn-keltic-primary"
                         style={{ padding: '0.3rem 0.7rem', fontSize: '0.72rem' }}
-                        onClick={async () => {
+                        onClick={() => void ejecutar(async () => {
+                          if (!currentUser || !token) return;
                           await cambiarEstadoReserva(r.id, 'EnProceso', currentUser, token);
-                          await cargar();
-                        }}
+                        })}
                       >
                         Iniciar Sala
                       </button>
@@ -155,10 +162,10 @@ export default function AdminSesiones() {
                           background: 'var(--accent-volt)',
                           color: '#000',
                         }}
-                        onClick={async () => {
+                        onClick={() => void ejecutar(async () => {
+                          if (!currentUser || !token) return;
                           await cambiarEstadoReserva(r.id, 'Completada', currentUser, token);
-                          await cargar();
-                        }}
+                        })}
                       >
                         Finalizar
                       </button>

@@ -19,7 +19,6 @@ import {
   ItemExtraDTO,
   PaqueteDTO,
   ReservaDetalleDTO,
-  RolNombre,
   SalaDTO,
   UsuarioDTO,
   VoucherDTO,
@@ -44,32 +43,26 @@ import {
 import { CustomCursor } from '../../components/keltic/CustomCursor';
 import { RageRoom3DStage } from '../../components/keltic/RageRoom3DStage';
 
-const DEMO_ACCOUNTS: Record<RolNombre, { email: string; password: string }> = {
-  Cliente: { email: 'cliente.demo@smashzone.pe', password: 'Cliente123!' },
-  Staff: { email: 'staff.demo@smashzone.pe', password: 'Staff123!' },
-  Admin: { email: 'admin@smashzone.com', password: 'Admin123!' },
-};
-
 function smoothstep(min: number, max: number, value: number): number {
   const x = Math.max(0, Math.min(1, (value - min) / (max - min)));
   return x * x * (3 - 2 * x);
 }
 
-const VISITANTE_DEMO: UsuarioDTO = {
-  id: 'c0000000-0000-0000-0000-000000000003',
-  nombre: 'Ana',
-  apellido: 'García',
-  email: 'ana@correo.com',
-  telefono: '999888777',
-  documentoIdentidad: '70192834',
+const VISITANTE: UsuarioDTO = {
+  id: '',
+  nombre: 'Visitante',
+  apellido: '',
+  email: '',
+  telefono: '',
+  documentoIdentidad: '',
   rol: 'Cliente',
   activo: true,
-  fechaRegistro: '2026-10-05T18:20:00Z',
+  fechaRegistro: '',
 };
 
 export const SmashZone3D: React.FC = () => {
   const navigate = useNavigate();
-  const { usuario: sesionReal, isAuthenticated, login, logout } = useAuth();
+  const { usuario: sesionReal, isAuthenticated, logout } = useAuth();
   const [booted, setBooted] = useState(false);
 
   // Progreso maestro del scroll (0.00 -> 1.00) controlado por Lenis
@@ -77,17 +70,11 @@ export const SmashZone3D: React.FC = () => {
   const lenisRef = useRef<Lenis | null>(null);
   const [smashSignal, setSmashSignal] = useState<number>(0);
 
-  // Autenticación y sesión: si ya hay una sesión real (ej. login previo en /login),
-  // la usamos; si no, mostramos una identidad de vitrina (sin token válido) solo para
-  // navegar el catálogo. Reservar/pagar exige sesión real (ver cambiarRolDemo).
-  const [token, setToken] = useState<string | null>(() =>
-    isAuthenticated ? tokenStorage.get() : null
-  );
-  const [currentUser, setCurrentUser] = useState<UsuarioDTO>(() =>
-    isAuthenticated && sesionReal
-      ? { ...sesionReal, fechaRegistro: sesionReal.fechaRegistro ?? new Date().toISOString() }
-      : VISITANTE_DEMO
-  );
+  // La identidad y el token siempre provienen de la sesión compartida.
+  const token = isAuthenticated ? tokenStorage.get() : null;
+  const currentUser: UsuarioDTO = sesionReal
+    ? { ...sesionReal, fechaRegistro: sesionReal.fechaRegistro ?? '' }
+    : VISITANTE;
 
   // Catálogo
   const [salas, setSalas] = useState<SalaDTO[]>([]);
@@ -175,7 +162,7 @@ export const SmashZone3D: React.FC = () => {
     actor = currentUser,
     filtroEst = estadoReservaFiltro
   ) => {
-    // Catálogo público: siempre debe cargar, sin depender de si hay sesión real.
+    // Catálogo público: carga sin sesión.
     try {
       const [salasData, paqData, invData] = await Promise.all([
         listarSalas(),
@@ -185,46 +172,30 @@ export const SmashZone3D: React.FC = () => {
       setSalas(salasData);
       setPaquetes(paqData);
       setInventario(invData);
+      setSelectedSalaId((id) => salasData.some((sala) => sala.id === id && sala.activa) ? id : salasData.find((sala) => sala.activa)?.id ?? 0);
+      setSelectedPaqueteId((id) => paqData.some((paquete) => paquete.id === id && paquete.activo) ? id : paqData.find((paquete) => paquete.activo)?.id ?? 0);
     } catch (err) {
-      if (err instanceof ApiDomainError) {
-        setBannerMessage({ type: 'error', text: err.message });
-      }
+      setSalas([]);
+      setPaquetes([]);
+      setInventario([]);
+      setBannerMessage({ type: 'error', text: err instanceof Error ? err.message : 'No se pudo cargar el catálogo.' });
     }
 
-    // "Mis reservas" requiere sesión real; un visitante sin login aún no la tiene
-    // (el token de demo por defecto no es válido contra el backend real).
+    if (!isAuthenticated || !token) {
+      setReservas([]);
+      return;
+    }
     try {
       setReservas(await listarReservas(actor, filtroEst, token));
-    } catch {
-      setReservas([]);
+    } catch (err) {
+      setBannerMessage({ type: 'error', text: err instanceof Error ? err.message : 'No se pudieron cargar tus reservas.' });
     }
   };
 
   useEffect(() => {
     cargarTodo();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentUser, estadoReservaFiltro]);
-
-  const cambiarRolDemo = async (rol: RolNombre) => {
-    try {
-      const creds = DEMO_ACCOUNTS[rol];
-      // Usa el login real del AuthProvider (no una llamada propia) para que la sesión
-      // quede sincronizada con el resto de la app (Layout, guards, etc.) y el token
-      // real quede guardado donde todos los módulos de API lo esperan.
-      const usuario = await login(creds.email, creds.password);
-      setToken(tokenStorage.get());
-      setCurrentUser({ ...usuario, fechaRegistro: usuario.fechaRegistro ?? new Date().toISOString() });
-      setFinalStageTab('reservar');
-      scrollToProgress(0.92);
-      triggerShatterBurst(window.innerWidth / 2, 90);
-    } catch (err) {
-      // login() del AuthProvider lanza ApiError (no ApiDomainError) en credenciales inválidas.
-      setBannerMessage({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'No se pudo iniciar la demo de rol.',
-      });
-    }
-  };
+  }, [sesionReal, estadoReservaFiltro]);
 
   // ==========================================================================
   // CURVA TRAPEZOIDAL DE TRANSICIÓN LIMPIA (ENTRADA -> MESETA ESTABLE -> SALIDA)
@@ -410,9 +381,7 @@ export const SmashZone3D: React.FC = () => {
         text: `¡Reserva #${creada.id.slice(0, 8)} registrada! Completa el pago a la derecha para confirmar tu sesión.`,
       });
     } catch (err) {
-      if (err instanceof ApiDomainError) {
-        setBannerMessage({ type: 'error', text: err.message });
-      }
+      setBannerMessage({ type: 'error', text: err instanceof Error ? err.message : 'No se pudo crear la reserva.' });
     }
   };
 
@@ -465,9 +434,7 @@ export const SmashZone3D: React.FC = () => {
           text: `¡Pago aprobado (${voucher.transaccionRef})! Sesión Confirmada.`,
         });
       } catch (err) {
-        if (err instanceof ApiDomainError) {
-          setBannerMessage({ type: 'error', text: err.message });
-        }
+        setBannerMessage({ type: 'error', text: err instanceof Error ? err.message : 'No se pudo procesar el pago.' });
       }
     };
 
@@ -592,7 +559,7 @@ export const SmashZone3D: React.FC = () => {
             </button>
           )}
 
-          {currentUser.rol === 'Cliente' && (
+          {isAuthenticated && currentUser.rol === 'Cliente' && (
             <button
               type="button"
               className="btn-keltic-outline"
@@ -608,10 +575,10 @@ export const SmashZone3D: React.FC = () => {
             type="button"
             className="btn-keltic-outline"
             style={{ padding: '0.45rem 0.85rem', fontSize: '0.68rem' }}
-            onClick={() => setAuthModalOpen(true)}
+            onClick={() => isAuthenticated ? setAuthModalOpen(true) : navigate('/login', { state: { from: '/' } })}
           >
             <UserCheck size={13} />
-            {currentUser.nombre} ({currentUser.rol})
+            {isAuthenticated ? `${currentUser.nombre} (${currentUser.rol})` : 'INICIAR SESIÓN'}
           </button>
         </div>
       </header>
@@ -1684,35 +1651,6 @@ export const SmashZone3D: React.FC = () => {
               </div>
             )}
 
-            {/* SELECTOR PRIVADO DE PERFILES DE PRUEBA (DESARROLLO INTERNO) */}
-            <div style={{ marginTop: '1.2rem', paddingTop: '1rem', borderTop: '1px solid var(--border-hairline)' }}>
-              <div
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '0.66rem',
-                  color: 'var(--text-secondary)',
-                  marginBottom: '0.6rem',
-                }}
-              >
-                // PERFIL DE PRUEBA (SIMULADOR DE ROL)
-              </div>
-              <div className="role-switcher-pill" style={{ width: '100%' }}>
-                {(['Cliente', 'Staff', 'Admin'] as RolNombre[]).map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    style={{ flex: 1 }}
-                    className={`role-btn ${currentUser.rol === r ? 'is-selected' : ''}`}
-                    onClick={() => {
-                      cambiarRolDemo(r);
-                      setAuthModalOpen(false);
-                    }}
-                  >
-                    {r}
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
         </div>
       )}

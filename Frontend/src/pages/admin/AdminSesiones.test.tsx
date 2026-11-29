@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import * as reservasApi from '../../api/reservas'
 import { AuthContext, type AuthContextValue } from '../../context/authContext'
 import type { Usuario } from '../../api/types'
+import { tokenStorage } from '../../api/http'
 import AdminSesiones from './AdminSesiones'
 
 vi.mock('../../api/reservas')
@@ -27,6 +28,7 @@ function ctx(): AuthContextValue {
 
 describe('AdminSesiones', () => {
   it('enlaza el nombre del cliente a su ficha en el directorio de usuarios', async () => {
+    tokenStorage.set('test-token')
     vi.mocked(reservasApi.listarReservas).mockResolvedValue([
       {
         id: 'res-1',

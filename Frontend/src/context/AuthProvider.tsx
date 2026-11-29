@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import * as authApi from '../api/auth'
-import { setUnauthorizedHandler, tokenStorage } from '../api/http'
+import { ApiError, setUnauthorizedHandler, tokenStorage } from '../api/http'
 import type { RolNombre, Usuario } from '../api/types'
 import { AuthContext, type AuthContextValue } from './authContext'
 
@@ -45,6 +45,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUnauthorizedHandler(logout)
     return () => setUnauthorizedHandler(null)
   }, [logout])
+
+  // Valida sesiones restauradas, incluidas las credenciales demo guardadas por
+  // versiones anteriores. Un fallo de red conserva la sesión para reintentar.
+  useEffect(() => {
+    if (!usuarioGuardado()) return
+    let active = true
+    authApi.obtenerPerfil()
+      .then((perfil) => { if (active) setUsuario(perfil) })
+      .catch((error) => { if (active && error instanceof ApiError && error.status === 401) logout() })
+    return () => { active = false }
+  }, [logout, setUsuario])
 
   // Heartbeat: permite al admin ver quién está online (ventana de 5 min en el backend).
   useEffect(() => {
