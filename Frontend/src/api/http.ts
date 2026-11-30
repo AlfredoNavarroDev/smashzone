@@ -1,5 +1,12 @@
-const BASE_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:5021'
+// Origen del backend SIN el sufijo /api (se tolera que venga con él).
+export const API_ORIGIN: string = (import.meta.env.VITE_API_URL || 'http://localhost:5021')
+  .replace(/\/+$/, '')
+  .replace(/\/api$/, '')
+const BASE_URL = API_ORIGIN
 const TOKEN_KEY = 'smashzone.token'
+
+/** Modo demo con datos simulados. En producción se apaga con VITE_SIMULACION=off. */
+export const simulacionActiva: boolean = import.meta.env.VITE_SIMULACION !== 'off'
 
 export class ApiError extends Error {
   status: number
@@ -7,6 +14,11 @@ export class ApiError extends Error {
     super(message)
     this.status = status
   }
+}
+
+/** Solo se cae a datos simulados si el backend no respondió (error de red), nunca ante un 4xx/5xx real. */
+export function puedeSimular(err: unknown): boolean {
+  return simulacionActiva && !(err instanceof ApiError)
 }
 
 export const tokenStorage = {

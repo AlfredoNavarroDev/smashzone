@@ -12,6 +12,7 @@ import type {
   ReservaDetalleDTO,
   SalaDTO,
 } from '../types/api.types'
+import { API_ORIGIN, simulacionActiva } from './http'
 
 export class ApiDomainError extends Error {
   status: number
@@ -421,7 +422,9 @@ export function resetMockDatabase(): MockDatabase {
   return initial
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5021/api'
+const API_BASE_URL = `${API_ORIGIN}/api`
+// Con la simulación apagada (producción) se espera más: el backend gratuito puede tardar en despertar.
+const TIMEOUT_SIN_SIMULACION_MS = 60000
 
 let isBackendLive = false
 
@@ -444,7 +447,8 @@ export async function tryFetchLive<T>(
   }
 
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), timeoutMs)
+  const espera = simulacionActiva ? timeoutMs : Math.max(timeoutMs, TIMEOUT_SIN_SIMULACION_MS)
+  const timeout = setTimeout(() => controller.abort(), espera)
 
   try {
     const res = await fetch(`${API_BASE_URL}${path}`, {
@@ -482,6 +486,9 @@ export async function tryFetchLive<T>(
     }
     // Red caída o backend local apagado -> activamos Motor Transaccional Simulado
     isBackendLive = false
+    if (!simulacionActiva) {
+      throw new ApiDomainError(0, 'No se pudo conectar con el servidor. Intenta de nuevo en unos segundos.')
+    }
     return { handled: false }
   }
 }
