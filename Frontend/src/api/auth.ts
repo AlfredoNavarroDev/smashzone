@@ -1,10 +1,11 @@
-import { get, post, put, tokenStorage } from './http'
+import { get, post, put, puedeSimular, tokenStorage } from './http'
 import type { LoginRespuesta, RegistroPayload, Usuario } from './types'
 
 export const login = async (email: string, password: string): Promise<LoginRespuesta> => {
   try {
     return await post<LoginRespuesta>('/api/auth/login', { email, password })
-  } catch {
+  } catch (err) {
+    if (!puedeSimular(err)) throw err
     const isStaff = email.includes('staff')
     const isAdmin = email.includes('admin')
     const rol = isAdmin ? 'Admin' : isStaff ? 'Staff' : 'Cliente'
@@ -42,7 +43,8 @@ export const heartbeat = () => post<void>('/api/auth/heartbeat').catch(() => {})
 export const obtenerPerfil = async (): Promise<Usuario> => {
   try {
     return await get<Usuario>('/api/usuarios/me')
-  } catch {
+  } catch (err) {
+    if (!puedeSimular(err)) throw err
     const raw = localStorage.getItem('smashzone.usuario')
     if (raw) return JSON.parse(raw) as Usuario
     return {
@@ -62,7 +64,8 @@ export const obtenerPerfil = async (): Promise<Usuario> => {
 export const actualizarPerfil = async (data: { nombre: string; apellido: string; telefono: string | null }): Promise<Usuario> => {
   try {
     return await put<Usuario>('/api/usuarios/me', data)
-  } catch {
+  } catch (err) {
+    if (!puedeSimular(err)) throw err
     const usuarioActual = await obtenerPerfil()
     const actualizado: Usuario = {
       ...usuarioActual,
@@ -78,7 +81,8 @@ export const actualizarPerfil = async (data: { nombre: string; apellido: string;
 export const cambiarPassword = async (passwordActual: string, passwordNueva: string): Promise<void> => {
   try {
     return await put<void>('/api/usuarios/me/password', { passwordActual, passwordNueva })
-  } catch {
+  } catch (err) {
+    if (!puedeSimular(err)) throw err
     return Promise.resolve()
   }
 }

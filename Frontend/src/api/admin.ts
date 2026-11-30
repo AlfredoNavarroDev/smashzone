@@ -1,4 +1,4 @@
-import { get, put } from './http'
+import { get, put, puedeSimular } from './http'
 import type { AdminUsuario, FiltroUsuarios, Paginado, Rol, UsuariosResumen } from './types'
 
 const MOCK_ROLES: Rol[] = [
@@ -83,7 +83,8 @@ const MOCK_USUARIOS: AdminUsuario[] = [
 export async function resumenUsuarios(): Promise<UsuariosResumen> {
   try {
     return await get<UsuariosResumen>('/api/admin/usuarios/resumen')
-  } catch {
+  } catch (err) {
+    if (!puedeSimular(err)) throw err
     return {
       totalRegistrados: 24,
       habilitados: 21,
@@ -111,7 +112,8 @@ export async function resumenUsuarios(): Promise<UsuariosResumen> {
 export async function listarRoles(): Promise<Rol[]> {
   try {
     return await get<Rol[]>('/api/admin/roles')
-  } catch {
+  } catch (err) {
+    if (!puedeSimular(err)) throw err
     return MOCK_ROLES
   }
 }
@@ -119,7 +121,8 @@ export async function listarRoles(): Promise<Rol[]> {
 export async function obtenerUsuario(id: string): Promise<AdminUsuario> {
   try {
     return await get<AdminUsuario>(`/api/admin/usuarios/${id}`)
-  } catch {
+  } catch (err) {
+    if (!puedeSimular(err)) throw err
     const user = MOCK_USUARIOS.find((u) => u.id === id)
     if (!user) throw new Error('Usuario no encontrado')
     return user
@@ -133,7 +136,8 @@ export async function listarUsuarios(f: FiltroUsuarios): Promise<Paginado<AdminU
       if (v !== undefined && v !== '') qs.set(k, String(v))
     })
     return await get<Paginado<AdminUsuario>>(`/api/admin/usuarios?${qs}`)
-  } catch {
+  } catch (err) {
+    if (!puedeSimular(err)) throw err
     let items = [...MOCK_USUARIOS]
     if (f.texto) {
       const q = f.texto.toLowerCase()
@@ -170,7 +174,8 @@ export async function listarUsuarios(f: FiltroUsuarios): Promise<Paginado<AdminU
 export async function cambiarRol(id: string, idRol: number): Promise<AdminUsuario> {
   try {
     return await put<AdminUsuario>(`/api/admin/usuarios/${id}/rol`, { idRol })
-  } catch {
+  } catch (err) {
+    if (!puedeSimular(err)) throw err
     const user = MOCK_USUARIOS.find((u) => u.id === id)
     const rolObj = MOCK_ROLES.find((r) => r.id === idRol)
     if (user && rolObj) {
@@ -185,7 +190,8 @@ export async function cambiarRol(id: string, idRol: number): Promise<AdminUsuari
 export async function cambiarEstado(id: string, activo: boolean): Promise<AdminUsuario> {
   try {
     return await put<AdminUsuario>(`/api/admin/usuarios/${id}/estado`, { activo })
-  } catch {
+  } catch (err) {
+    if (!puedeSimular(err)) throw err
     const user = MOCK_USUARIOS.find((u) => u.id === id)
     if (user) {
       user.activo = activo
