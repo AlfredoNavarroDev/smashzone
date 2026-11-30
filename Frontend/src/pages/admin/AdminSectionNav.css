@@ -1,0 +1,24 @@
+.admin-section-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: min(100%, 1490px);
+  margin: 0 auto 20px;
+}
+.admin-section-nav a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 10px 19px;
+  background: #121213;
+  color: #bcb7b1;
+  clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+  font-size: .76rem;
+  font-weight: 750;
+  text-decoration: none;
+  transition: background .2s, color .2s;
+}
+.admin-section-nav a:hover { background: #2b1910; color: #fff; }
+.admin-section-nav a[aria-current='page'] { background: var(--brand-fire, #ff7024); color: #180d07; }
+.admin-section-nav a:focus-visible { outline: 2px solid var(--brand-fire, #ff7024); outline-offset: 3px; }

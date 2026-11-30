@@ -25,6 +25,10 @@ export function setUnauthorizedHandler(fn: UnauthorizedHandler | null) {
   onUnauthorized = fn
 }
 
+export function notifyUnauthorized() {
+  onUnauthorized?.()
+}
+
 async function leerError(res: Response): Promise<string> {
   try {
     const body = await res.json()
@@ -46,7 +50,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   const res = await fetch(`${API_ORIGIN}${path}`, { ...init, headers })
 
   // 401 con sesión activa = token vencido o cuenta deshabilitada. En /auth/login es un error normal.
-  if (res.status === 401 && token && !path.startsWith('/api/auth/login')) onUnauthorized?.()
+  if (res.status === 401 && token && !path.startsWith('/api/auth/login')) notifyUnauthorized()
   if (!res.ok) throw new ApiError(res.status, await leerError(res))
   if (res.status === 204) return undefined as T
   return (await res.json()) as T

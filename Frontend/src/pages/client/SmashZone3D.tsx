@@ -1,12 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import Lenis from 'lenis';
 import {
   AlertTriangle,
   Calendar,
   Clock,
   CreditCard,
-  Flame,
   Hammer,
   LogOut,
   Shield,
@@ -42,6 +41,10 @@ import {
 } from '../../components/keltic/ShatterCanvas';
 import { CustomCursor } from '../../components/keltic/CustomCursor';
 import { RageRoom3DStage } from '../../components/keltic/RageRoom3DStage';
+import ClientProfileOverlay from '../perfil/ClientProfileOverlay';
+import ShinyButton from '../../components/ui/shiny-button';
+import { hasCompletePurchaseDraft, type PurchaseReturnState } from './purchaseDraft';
+import { ReservationDatePicker, ReservationPeoplePicker, ReservationSelect, ReservationTimePicker } from './ReservationControls';
 
 function smoothstep(min: number, max: number, value: number): number {
   const x = Math.max(0, Math.min(1, (value - min) / (max - min)));
@@ -60,10 +63,59 @@ const VISITANTE: UsuarioDTO = {
   fechaRegistro: '',
 };
 
+const EXTRA_ITEM_ARTWORK: Record<string, string> = {
+  'Guitarra Acústica Vieja': '/images/extra-items/guitarra-acustica.png',
+  'Guitarra Eléctrica Descompuesta': '/images/extra-items/guitarra-electrica.png',
+  'Horno Microondas': '/images/extra-items/microondas.png',
+  'Impresora Láser de Oficina': '/images/extra-items/impresora-laser.png',
+  'Laptop Obsoleta': '/images/extra-items/laptop.png',
+  'Lote 5 Platos de Cerámica': '/images/extra-items/platos-ceramica.png',
+};
+
 export const SmashZone3D: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { usuario: sesionReal, isAuthenticated, logout } = useAuth();
-  const [booted, setBooted] = useState(false);
+  const returnState = location.state as PurchaseReturnState | null;
+  const returningToPurchase = isAuthenticated && (returnState?.purchaseStep === 'reservar' || returnState?.purchaseStep === 'camaras');
+  const returningToCheckout = returningToPurchase && returnState?.purchaseStep === 'reservar';
+  const profileOpen = isAuthenticated && sesionReal?.rol === 'Cliente' && new URLSearchParams(location.search).get('perfil') === '1';
+  const [booted, setBooted] = useState(returningToPurchase || profileOpen);
+  const [stageReady, setStageReady] = useState(false);
+
+  // Una recarga debe empezar en la portada; solo el retorno explícito desde
+  // login conserva su desplazamiento hacia cámaras o pago.
+  useLayoutEffect(() => {
+    if (returningToPurchase || profileOpen) return;
+    const previousRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+    const resetScroll = () => window.scrollTo(0, 0);
+    resetScroll();
+    window.addEventListener('pageshow', resetScroll);
+    return () => {
+      window.removeEventListener('pageshow', resetScroll);
+      window.history.scrollRestoration = previousRestoration;
+    };
+    // Este reinicio corresponde solo a la entrada inicial de la landing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useLayoutEffect(() => {
+    if (booted) return;
+    const previousOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+    window.scrollTo(0, 0);
+    return () => {
+      document.documentElement.style.overflow = previousOverflow;
+    };
+  }, [booted]);
+
+  useEffect(() => {
+    if (!booted) return;
+    // Dejar que la portada pinte antes de iniciar WebGL y decodificar el mazo.
+    const timer = window.setTimeout(() => setStageReady(true), 250);
+    return () => window.clearTimeout(timer);
+  }, [booted]);
 
   // Progreso maestro del scroll (0.00 -> 1.00) controlado por Lenis
   const [scrollProgress, setScrollProgress] = useState(0);
@@ -82,8 +134,8 @@ export const SmashZone3D: React.FC = () => {
   const [inventario, setInventario] = useState<ItemExtraDTO[]>([]);
 
   // Configurador de Reserva y Pago
-  const [selectedSalaId, setSelectedSalaId] = useState<number>(1);
-  const [selectedPaqueteId, setSelectedPaqueteId] = useState<number>(2);
+  const [selectedSalaId, setSelectedSalaId] = useState<number>(returnState?.purchaseDraft?.salaId ?? 0);
+  const [selectedPaqueteId, setSelectedPaqueteId] = useState<number>(returnState?.purchaseDraft?.paqueteId ?? 0);
   const [numParticipantes, setNumParticipantes] = useState<number>(2);
   const [fechaInput, setFechaInput] = useState<string>(() => {
     const d = new Date();
@@ -95,13 +147,21 @@ export const SmashZone3D: React.FC = () => {
     'Playlist Heavy Metal / Industrial + Mazo de Demolición 5kg'
   );
   const [extrasCarrito, setExtrasCarrito] = useState<Record<number, number>>(
-    EXTRAS_CARRITO_INICIAL
+    returnState?.purchaseDraft?.extras ?? EXTRAS_CARRITO_INICIAL
   );
 
   // Sub-pestañas en el Capítulo 4 (100% enfocadas en el cliente)
   const [finalStageTab, setFinalStageTab] = useState<
     'arsenal' | 'reservar' | 'mis-reservas'
   >('arsenal');
+  const [finalStageTabChosen, setFinalStageTabChosen] = useState(false);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setFinalStageTab('arsenal');
+      setFinalStageTabChosen(false);
+    }
+  }, [isAuthenticated]);
 
   // Reservas y Pagos
   const [reservas, setReservas] = useState<ReservaDetalleDTO[]>([]);
@@ -123,9 +183,12 @@ export const SmashZone3D: React.FC = () => {
   // LENIS SMOOTH SCROLL — IMPULSA EL MAZO Y LAS TRANSICIONES DE CAPÍTULOS
   // ==========================================================================
   useEffect(() => {
+    if (!booted) return;
+
     const lenis = new Lenis({
       duration: 1.2,
       smoothWheel: true,
+      allowNestedScroll: true,
     });
     lenisRef.current = lenis;
 
@@ -138,17 +201,25 @@ export const SmashZone3D: React.FC = () => {
       setScrollProgress(prog);
     });
 
+    let rafId = 0;
     function raf(time: number) {
       lenis.raf(time);
-      requestAnimationFrame(raf);
+      rafId = requestAnimationFrame(raf);
     }
-    const rafId = requestAnimationFrame(raf);
+    rafId = requestAnimationFrame(raf);
 
     return () => {
       cancelAnimationFrame(rafId);
       lenis.destroy();
+      lenisRef.current = null;
     };
-  }, []);
+  }, [booted]);
+
+  useEffect(() => {
+    if (!booted) return;
+    if (profileOpen) lenisRef.current?.stop();
+    else lenisRef.current?.start();
+  }, [booted, profileOpen]);
 
   const scrollToProgress = (targetPct: number) => {
     const maxScroll = Math.max(
@@ -157,6 +228,21 @@ export const SmashZone3D: React.FC = () => {
     );
     lenisRef.current?.scrollTo(targetPct * maxScroll, { duration: 1.25 });
   };
+
+  useEffect(() => {
+    if (!booted || !returningToPurchase) return;
+    if (returningToCheckout) {
+      setFinalStageTab('reservar');
+      setFinalStageTabChosen(true);
+    }
+    const frame = requestAnimationFrame(() => {
+      scrollToProgress(returningToCheckout ? 0.92 : 0.38);
+      navigate('/', { replace: true, state: null });
+    });
+    return () => cancelAnimationFrame(frame);
+    // El estado de navegación se consume tras desplazar la landing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [booted, returningToPurchase, returningToCheckout, navigate]);
 
   const cargarTodo = async (
     actor = currentUser,
@@ -172,8 +258,8 @@ export const SmashZone3D: React.FC = () => {
       setSalas(salasData);
       setPaquetes(paqData);
       setInventario(invData);
-      setSelectedSalaId((id) => salasData.some((sala) => sala.id === id && sala.activa) ? id : salasData.find((sala) => sala.activa)?.id ?? 0);
-      setSelectedPaqueteId((id) => paqData.some((paquete) => paquete.id === id && paquete.activo) ? id : paqData.find((paquete) => paquete.activo)?.id ?? 0);
+      setSelectedSalaId((id) => salasData.some((sala) => sala.id === id && sala.activa) ? id : 0);
+      setSelectedPaqueteId((id) => paqData.some((paquete) => paquete.id === id && paquete.activo) ? id : 0);
     } catch (err) {
       setSalas([]);
       setPaquetes([]);
@@ -258,12 +344,12 @@ export const SmashZone3D: React.FC = () => {
 
   // Cálculos de reserva
   const salaSeleccionada = useMemo(
-    () => salas.find((s) => s.id === selectedSalaId) || salas[0],
+    () => salas.find((s) => s.id === selectedSalaId),
     [salas, selectedSalaId]
   );
 
   const paqueteSeleccionado = useMemo(
-    () => paquetes.find((p) => p.id === selectedPaqueteId) || paquetes[0],
+    () => paquetes.find((p) => p.id === selectedPaqueteId),
     [paquetes, selectedPaqueteId]
   );
 
@@ -274,6 +360,10 @@ export const SmashZone3D: React.FC = () => {
       paqueteSeleccionado.maxParticipantes
     );
   }, [salaSeleccionada, paqueteSeleccionado]);
+
+  useEffect(() => {
+    setNumParticipantes(current => Math.min(current, cupoMaximoPermitido));
+  }, [cupoMaximoPermitido]);
 
   const fechaHoraInicioIso = useMemo(() => {
     try {
@@ -337,19 +427,37 @@ export const SmashZone3D: React.FC = () => {
     });
   };
 
+  const irALoginConSeleccion = () => {
+    const purchaseDraft = { salaId: selectedSalaId, paqueteId: selectedPaqueteId, extras: extrasCarrito };
+    navigate('/login', { state: {
+        from: '/',
+        purchaseStep: hasCompletePurchaseDraft(purchaseDraft) ? 'reservar' : 'camaras',
+        purchaseDraft,
+    } });
+  };
+
   const irAReservarOLogin = () => {
     if (resolverDestinoReservar(isAuthenticated) === 'login') {
-      navigate('/login', { state: { from: '/' } });
+      irALoginConSeleccion();
       return;
     }
     setFinalStageTab('reservar');
+    setFinalStageTabChosen(true);
   };
 
   const handleCrearReserva = async (e: React.FormEvent) => {
     e.preventDefault();
     setBannerMessage(null);
+    if (!salaSeleccionada) {
+      setBannerMessage({ type: 'error', text: 'Elige una cámara antes de confirmar tu reserva.' });
+      return;
+    }
+    if (!paqueteSeleccionado) {
+      setBannerMessage({ type: 'error', text: 'Elige un paquete antes de confirmar tu reserva.' });
+      return;
+    }
     if (resolverDestinoReservar(isAuthenticated) === 'login') {
-      navigate('/login', { state: { from: '/' } });
+      irALoginConSeleccion();
       return;
     }
     try {
@@ -441,44 +549,30 @@ export const SmashZone3D: React.FC = () => {
     culqi.open();
   };
 
-  const currentStageLabel =
-    scrollProgress < 0.28
-      ? '01 // PORTADA DE IMPACTO'
-      : scrollProgress < 0.58
-        ? '02 // CÁMARAS DE DESTRUCCIÓN'
-        : scrollProgress < 0.85
-          ? '03 // PAQUETES DE FURIA'
-          : '04 // ARSENAL Y RESERVAS';
-
   return (
     <>
       {!booted && <Preloader onComplete={() => setBooted(true)} />}
 
       {/* 1. CHISPAZOS, CORTES Y GRIETAS DE CRISTAL POR ENCIMA DE TODA LA WEB */}
       <ShatterCanvas />
-      <CustomCursor />
+      {booted && !profileOpen && <CustomCursor />}
 
       {/* 2. ESCENARIO 3D FULL-VIEWPORT: SOLO EL MAZO, MOVIDO EXCLUSIVAMENTE POR EL SCROLL */}
-      <RageRoom3DStage
+      {stageReady && <RageRoom3DStage
         scrollProgress={scrollProgress}
         smashSignal={smashSignal}
-      />
+      />}
 
       {/* 3. BARRA SUPERIOR FIJA */}
       <header className="keltic-navbar">
-        <div className="navbar-brand">
-          <div className="brand-mark">SZ</div>
-          <div>
-            <span className="brand-title">SMASHZONE</span>
-            <span className="brand-sub">
-              SALAS DE DESTRUCCIÓN • DESLIZA EL SCROLL PARA RECORRER
-            </span>
-          </div>
-        </div>
+        <button className="navbar-brand" type="button" aria-label="Ir al inicio de SmashZone" onClick={() => scrollToProgress(0)}>
+          <img src="/images/icon/image.png" alt="SmashZone" />
+        </button>
 
-        <nav className="navbar-links">
+        <nav className="navbar-links" aria-label="Secciones de SmashZone">
           <button
             className={`nav-link-btn ${scrollProgress < 0.22 ? 'active' : ''}`}
+            data-section="inicio"
             onClick={() => scrollToProgress(0.0)}
           >
             01 // Inicio
@@ -487,6 +581,7 @@ export const SmashZone3D: React.FC = () => {
             className={`nav-link-btn ${
               scrollProgress >= 0.22 && scrollProgress < 0.49 ? 'active' : ''
             }`}
+            data-section="camaras"
             onClick={() => scrollToProgress(0.35)}
           >
             02 // Cámaras
@@ -495,6 +590,7 @@ export const SmashZone3D: React.FC = () => {
             className={`nav-link-btn ${
               scrollProgress >= 0.49 && scrollProgress < 0.75 ? 'active' : ''
             }`}
+            data-section="paquetes"
             onClick={() => scrollToProgress(0.62)}
           >
             03 // Paquetes
@@ -505,57 +601,64 @@ export const SmashZone3D: React.FC = () => {
                 ? 'active'
                 : ''
             }`}
+            data-section="arsenal"
             onClick={() => {
               setFinalStageTab('arsenal');
+              setFinalStageTabChosen(true);
               scrollToProgress(0.92);
             }}
           >
             04 // Arsenal Extra
           </button>
+          {isAuthenticated && (
           <button
-            className={`nav-link-btn ${
+            className={`nav-link-btn nav-link-btn--unlocked ${
               scrollProgress >= 0.75 && finalStageTab === 'reservar'
                 ? 'active'
                 : ''
             }`}
+            data-section="reservar"
             onClick={() => {
               setFinalStageTab('reservar');
+              setFinalStageTabChosen(true);
               scrollToProgress(0.92);
             }}
           >
             05 // Reservar ({desgloseCarrito.items.reduce((a, b) => a + b.cantidad, 0)})
           </button>
+          )}
+          {isAuthenticated && (
           <button
-            className={`nav-link-btn ${
+            className={`nav-link-btn nav-link-btn--unlocked ${
               scrollProgress >= 0.75 && finalStageTab === 'mis-reservas'
                 ? 'active'
                 : ''
             }`}
+            data-section="mis-reservas"
             onClick={() => {
               setFinalStageTab('mis-reservas');
+              setFinalStageTabChosen(true);
               scrollToProgress(0.92);
             }}
           >
             06 // Mis Reservas
           </button>
+          )}
         </nav>
 
         <div className="navbar-actions">
           {(currentUser.rol === 'Admin' || currentUser.rol === 'Staff') && (
             <button
               type="button"
-              className="btn-keltic-primary"
+              className="btn-keltic-primary navbar-panel-button"
               style={{
                 padding: '0.45rem 0.85rem',
                 fontSize: '0.68rem',
-                background: 'rgba(255, 107, 0, 0.15)',
-                borderColor: 'var(--accent-ember)',
-                color: 'var(--accent-ember)',
               }}
               onClick={() => navigate('/admin')}
             >
               <Shield size={13} />
-              {currentUser.rol === 'Admin' ? 'PANEL ADMIN COMPLETO →' : 'CONSOLA STAFF COMPLETA →'}
+              {currentUser.rol === 'Admin' ? 'PANEL ADMIN →' : 'CONSOLA STAFF COMPLETA →'}
             </button>
           )}
 
@@ -564,22 +667,22 @@ export const SmashZone3D: React.FC = () => {
               type="button"
               className="btn-keltic-outline"
               style={{ padding: '0.45rem 0.85rem', fontSize: '0.68rem' }}
-              onClick={() => navigate('/perfil')}
+              onClick={() => navigate('/?perfil=1')}
             >
               <UserCheck size={13} />
               MI PERFIL
             </button>
           )}
 
-          <button
+          {(!isAuthenticated || currentUser.rol === 'Staff') && <button
             type="button"
-            className="btn-keltic-outline"
+            className="btn-keltic-outline navbar-account"
             style={{ padding: '0.45rem 0.85rem', fontSize: '0.68rem' }}
-            onClick={() => isAuthenticated ? setAuthModalOpen(true) : navigate('/login', { state: { from: '/' } })}
+            onClick={() => isAuthenticated ? setAuthModalOpen(true) : irALoginConSeleccion()}
           >
             <UserCheck size={13} />
-            {isAuthenticated ? `${currentUser.nombre} (${currentUser.rol})` : 'INICIAR SESIÓN'}
-          </button>
+            <span className="navbar-account-label">{isAuthenticated ? `${currentUser.nombre} (${currentUser.rol})` : 'INICIAR SESIÓN'}</span>
+          </button>}
         </div>
       </header>
 
@@ -633,15 +736,11 @@ export const SmashZone3D: React.FC = () => {
           style={computeCleanStageStyle(-0.1, 0.0, 0.18, 0.28, 'left')}
         >
           <div
-            className="scrolly-interactive-panel"
-            style={{ maxWidth: 650 }}
+            className="scrolly-interactive-panel hero-panel"
+            style={{ maxWidth: 900 }}
           >
-            <div className="hero-kicker">
-              <Flame size={16} /> SALAS DE DEMOLICIÓN EN LIMA // GIRA LA RUEDA
-              DEL MOUSE
-            </div>
             <h1 className="hero-headline">
-              ENTRA. EQUIPATE.
+              ENTRA. EQUÍPATE.
               <br />
               <span className="outline-stroke">DESTRÚYELO TODO.</span>
             </h1>
@@ -691,7 +790,7 @@ export const SmashZone3D: React.FC = () => {
                     fontFamily: 'var(--font-display)',
                     fontSize: '1.6rem',
                     fontWeight: 800,
-                    color: 'var(--accent-volt)',
+                    color: 'var(--accent-fire)',
                   }}
                 >
                   {salas.filter((s) => s.activa).length} BÓVEDAS
@@ -755,7 +854,7 @@ export const SmashZone3D: React.FC = () => {
             CAPÍTULO 02 (0.24 -> 0.58): CÁMARAS A LA DERECHA | MAZO A LA IZQUIERDA
             ------------------------------------------------------------------ */}
         <div
-          className="scrolly-stage-layer"
+          className="scrolly-stage-layer chapter-cameras"
           style={computeCleanStageStyle(0.24, 0.33, 0.48, 0.58, 'right')}
         >
           <div
@@ -803,7 +902,7 @@ export const SmashZone3D: React.FC = () => {
                         </span>
                         <span
                           className={`keltic-badge ${
-                            sala.activa ? 'badge-volt' : 'badge-ember'
+                            sala.activa ? 'badge-chapter' : 'badge-muted'
                           }`}
                         >
                           {sala.activa ? 'DISPONIBLE' : 'MANTENIMIENTO'}
@@ -850,7 +949,7 @@ export const SmashZone3D: React.FC = () => {
                           style={{
                             verticalAlign: 'middle',
                             marginRight: '0.3rem',
-                            color: 'var(--accent-volt)',
+                            color: 'var(--chapter-accent)',
                           }}
                         />
                         MÁX {sala.capacidadMaxima} PAX
@@ -859,7 +958,7 @@ export const SmashZone3D: React.FC = () => {
                         type="button"
                         disabled={!sala.activa}
                         className={
-                          isSel ? 'btn-keltic-primary' : 'btn-keltic-outline'
+                          isSel ? 'btn-keltic-primary chapter-select-button' : 'btn-keltic-outline'
                         }
                         style={{ padding: '0.42rem 0.85rem', fontSize: '0.68rem' }}
                         onClick={() => {
@@ -881,7 +980,7 @@ export const SmashZone3D: React.FC = () => {
             CAPÍTULO 03 (0.54 -> 0.85): PAQUETES A LA IZQUIERDA | MAZO A LA DERECHA
             ------------------------------------------------------------------ */}
         <div
-          className="scrolly-stage-layer"
+          className="scrolly-stage-layer chapter-packages"
           style={computeCleanStageStyle(0.54, 0.63, 0.76, 0.85, 'left')}
         >
           <div
@@ -919,14 +1018,14 @@ export const SmashZone3D: React.FC = () => {
                             marginBottom: '0.6rem',
                           }}
                         >
-                          <span className="keltic-badge badge-rage">
+                          <span className="keltic-badge badge-chapter">
                             <Clock size={11} /> {paq.duracionMinutos} MIN
                           </span>
                           <span
                             style={{
                               fontFamily: 'var(--font-mono)',
                               fontSize: '0.68rem',
-                              color: 'var(--accent-volt)',
+                              color: 'var(--chapter-accent)',
                             }}
                           >
                             {paq.cantidadItemsEstandar} OBJETOS BASE
@@ -967,7 +1066,7 @@ export const SmashZone3D: React.FC = () => {
                             fontFamily: 'var(--font-display)',
                             fontSize: '1.55rem',
                             fontWeight: 800,
-                            color: 'var(--accent-volt)',
+                            color: 'var(--chapter-accent)',
                           }}
                         >
                           S/ {paq.precio.toFixed(2)}
@@ -975,7 +1074,7 @@ export const SmashZone3D: React.FC = () => {
                         <button
                           type="button"
                           className={
-                            isSel ? 'btn-keltic-primary' : 'btn-keltic-outline'
+                            isSel ? 'btn-keltic-primary chapter-select-button' : 'btn-keltic-outline'
                           }
                           style={{
                             padding: '0.42rem 0.85rem',
@@ -1000,7 +1099,7 @@ export const SmashZone3D: React.FC = () => {
             CAPÍTULO 04 (0.81 -> 1.00): ARSENAL, RESERVA & OPERACIONES A LA DERECHA | MAZO A LA IZQUIERDA
             ------------------------------------------------------------------ */}
         <div
-          className="scrolly-stage-layer"
+          className={`scrolly-stage-layer chapter-${finalStageTab}`}
           style={computeCleanStageStyle(0.81, 0.89, 1.05, 1.15, 'right')}
         >
           <div
@@ -1030,42 +1129,37 @@ export const SmashZone3D: React.FC = () => {
                 </h2>
               </div>
 
+              {isAuthenticated && (
               <div className="role-switcher-pill">
                 <button
                   type="button"
-                  className={`role-btn ${finalStageTab === 'arsenal' ? 'is-selected' : ''}`}
-                  onClick={() => setFinalStageTab('arsenal')}
+                  className={`role-btn ${finalStageTabChosen && finalStageTab === 'arsenal' ? 'is-selected' : ''}`}
+                  onClick={() => { setFinalStageTab('arsenal'); setFinalStageTabChosen(true); }}
                 >
                   1. Arsenal Extra
                 </button>
                 <button
                   type="button"
-                  className={`role-btn ${finalStageTab === 'reservar' ? 'is-selected' : ''}`}
+                  className={`role-btn ${finalStageTabChosen && finalStageTab === 'reservar' ? 'is-selected' : ''}`}
                   onClick={irAReservarOLogin}
                 >
                   2. Reservar y Pagar
                 </button>
                 <button
                   type="button"
-                  className={`role-btn ${finalStageTab === 'mis-reservas' ? 'is-selected' : ''}`}
-                  onClick={() => setFinalStageTab('mis-reservas')}
+                  className={`role-btn ${finalStageTabChosen && finalStageTab === 'mis-reservas' ? 'is-selected' : ''}`}
+                  onClick={() => { setFinalStageTab('mis-reservas'); setFinalStageTabChosen(true); }}
                 >
                   3. Mis Reservas ({reservas.filter((r) => r.idCliente === currentUser.id).length})
                 </button>
               </div>
+              )}
             </div>
 
             {/* SUB-VISTA 1: ARSENAL DE OBJETOS EXTRA */}
             {finalStageTab === 'arsenal' && (
               <div>
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(2, 1fr)',
-                    gap: '0.85rem',
-                    marginBottom: '1rem',
-                  }}
-                >
+                <div className="extra-items-grid">
                   {inventario
                     .filter((i) => i.activo)
                     .slice(0, 6)
@@ -1074,86 +1168,61 @@ export const SmashZone3D: React.FC = () => {
                       return (
                         <div
                           key={item.id}
-                          className={`keltic-card ${cant > 0 ? 'is-selected' : ''}`}
-                          style={{ padding: '1rem 1.2rem' }}
+                          className={`keltic-card extra-item-card ${cant > 0 ? 'is-selected' : ''}`}
                         >
-                          <div
-                            style={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              marginBottom: '0.4rem',
-                            }}
-                          >
-                            <span className="keltic-badge badge-muted">
-                              {item.categoria}
-                            </span>
-                            <span className="keltic-badge badge-volt">
-                              {item.stockDisponible} DISP.
-                            </span>
-                          </div>
-                          <h4
-                            style={{
-                              fontFamily: 'var(--font-display)',
-                              fontSize: '1.05rem',
-                              marginBottom: '0.6rem',
-                            }}
-                          >
-                            {item.nombre}
-                          </h4>
-                          <div
-                            style={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                            }}
-                          >
-                            <span
-                              style={{
-                                fontFamily: 'var(--font-mono)',
-                                fontWeight: 700,
-                                color: 'var(--accent-volt)',
-                              }}
-                            >
-                              + S/ {item.precioUnitario.toFixed(2)}
-                            </span>
-                            <div
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.45rem',
-                              }}
-                            >
-                              <button
-                                type="button"
-                                className="btn-keltic-outline"
-                                style={{ padding: '0.25rem 0.6rem' }}
-                                onClick={() =>
-                                  modificarExtraCantidad(item.id, -1)
-                                }
-                              >
-                                -
-                              </button>
-                              <span
-                                style={{
-                                  fontFamily: 'var(--font-mono)',
-                                  fontWeight: 700,
-                                  minWidth: 20,
-                                  textAlign: 'center',
-                                }}
-                              >
-                                {cant}
+                          {EXTRA_ITEM_ARTWORK[item.nombre] && (
+                            <img
+                              className={`extra-item-artwork ${
+                                item.nombre === 'Impresora Láser de Oficina' ||
+                                item.nombre === 'Lote 5 Platos de Cerámica'
+                                  ? 'is-mirrored'
+                                  : ''
+                              }`}
+                              src={EXTRA_ITEM_ARTWORK[item.nombre]}
+                              alt=""
+                              aria-hidden="true"
+                              loading="lazy"
+                              decoding="async"
+                            />
+                          )}
+                          <div className="extra-item-content">
+                            <div className="extra-item-meta">
+                              <span className="keltic-badge badge-chapter">
+                                {item.categoria}
                               </span>
-                              <button
-                                type="button"
-                                className="btn-keltic-primary"
-                                style={{ padding: '0.25rem 0.6rem' }}
-                                onClick={() => {
-                                  modificarExtraCantidad(item.id, 1);
-                                  setSmashSignal((s) => s + 1);
-                                }}
-                              >
-                                +
-                              </button>
+                              <span className="keltic-badge badge-muted">
+                                {item.stockDisponible} DISP.
+                              </span>
+                            </div>
+                            <h4 className="extra-item-title">{item.nombre}</h4>
+                            <div className="extra-item-footer">
+                              <span className="extra-item-price">
+                                + S/ {item.precioUnitario.toFixed(2)}
+                              </span>
+                              <div className="extra-item-quantity">
+                                <button
+                                  type="button"
+                                  className="btn-keltic-outline"
+                                  style={{ padding: '0.25rem 0.6rem' }}
+                                  onClick={() => modificarExtraCantidad(item.id, -1)}
+                                  aria-label={`Quitar ${item.nombre}`}
+                                >
+                                  -
+                                </button>
+                                <span className="extra-item-count">{cant}</span>
+                                <button
+                                  type="button"
+                                  className="btn-keltic-primary"
+                                  style={{ padding: '0.25rem 0.6rem' }}
+                                  onClick={() => {
+                                    modificarExtraCantidad(item.id, 1);
+                                    setSmashSignal((s) => s + 1);
+                                  }}
+                                  aria-label={`Agregar ${item.nombre}`}
+                                >
+                                  +
+                                </button>
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -1162,20 +1231,18 @@ export const SmashZone3D: React.FC = () => {
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                  <button
-                    type="button"
-                    className="btn-keltic-primary"
+                  <ShinyButton
+                    label={isAuthenticated ? `CONTINUAR A FECHA Y PAGO (TOTAL: S/ ${desgloseCarrito.montoTotal.toFixed(2)}) →` : 'INICIA SESIÓN PARA CONTINUAR →'}
+                    accentColor="#ff7024"
+                    accentSoftColor="#ffad75"
                     onClick={irAReservarOLogin}
-                  >
-                    CONTINUAR A FECHA Y PAGO (TOTAL: S/{' '}
-                    {desgloseCarrito.montoTotal.toFixed(2)}) →
-                  </button>
+                  />
                 </div>
               </div>
             )}
 
             {/* SUB-VISTA 2: FORMULARIO DE RESERVA + PASARELA CULQI */}
-            {finalStageTab === 'reservar' && (
+            {isAuthenticated && finalStageTab === 'reservar' && (
               <div
                 style={{
                   display: 'grid',
@@ -1183,95 +1250,26 @@ export const SmashZone3D: React.FC = () => {
                   gap: '1.1rem',
                 }}
               >
-                <form onSubmit={handleCrearReserva} className="keltic-card">
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1fr 1fr',
-                      gap: '0.85rem',
-                      marginBottom: '0.85rem',
-                    }}
-                  >
-                    <div>
-                      <label className="keltic-label">Cámara</label>
-                      <select
-                        className="keltic-select"
-                        value={selectedSalaId}
-                        onChange={(e) =>
-                          setSelectedSalaId(Number(e.target.value))
-                        }
-                      >
-                        {salas.map((s) => (
-                          <option key={s.id} value={s.id} disabled={!s.activa}>
-                            {s.nombre} (Máx {s.capacidadMaxima} pax)
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="keltic-label">Paquete</label>
-                      <select
-                        className="keltic-select"
-                        value={selectedPaqueteId}
-                        onChange={(e) =>
-                          setSelectedPaqueteId(Number(e.target.value))
-                        }
-                      >
-                        {paquetes
-                          .filter((p) => p.activo)
-                          .map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.nombre} — S/ {p.precio.toFixed(2)}
-                            </option>
-                          ))}
-                      </select>
-                    </div>
+                <form onSubmit={handleCrearReserva} className="keltic-card reservation-form-card">
+                  <div className="reservation-form-grid">
+                    <ReservationSelect label="Cámara" placeholder="Elige una cámara"
+                      value={selectedSalaId} onChange={setSelectedSalaId}
+                      options={salas.map(sala => ({ value: sala.id, label: sala.nombre,
+                        detail: `MÁX ${sala.capacidadMaxima} PERSONAS${sala.activa ? '' : ' · NO DISPONIBLE'}`,
+                        disabled: !sala.activa }))} />
+                    <ReservationSelect label="Paquete" placeholder="Elige un paquete"
+                      value={selectedPaqueteId} onChange={setSelectedPaqueteId}
+                      options={paquetes.filter(paquete => paquete.activo).map(paquete => ({
+                        value: paquete.id, label: paquete.nombre,
+                        detail: `S/ ${paquete.precio.toFixed(2)} · ${paquete.duracionMinutos} MIN`,
+                      }))} />
                   </div>
 
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1fr 1fr 1fr',
-                      gap: '0.85rem',
-                      marginBottom: '0.85rem',
-                    }}
-                  >
-                    <div>
-                      <label className="keltic-label">Fecha</label>
-                      <input
-                        type="date"
-                        className="keltic-input"
-                        value={fechaInput}
-                        onChange={(e) => setFechaInput(e.target.value)}
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label className="keltic-label">Hora Inicio</label>
-                      <input
-                        type="time"
-                        className="keltic-input"
-                        value={horaInput}
-                        onChange={(e) => setHoraInput(e.target.value)}
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label className="keltic-label">
-                        Personas (Máx {cupoMaximoPermitido})
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={12}
-                        className="keltic-input"
-                        value={numParticipantes}
-                        onChange={(e) =>
-                          setNumParticipantes(Number(e.target.value))
-                        }
-                        required
-                      />
-                    </div>
+                  <div className="reservation-form-grid three">
+                    <ReservationDatePicker value={fechaInput} onChange={setFechaInput} />
+                    <ReservationTimePicker value={horaInput} onChange={setHoraInput} />
+                    <ReservationPeoplePicker value={numParticipantes}
+                      max={cupoMaximoPermitido} onChange={setNumParticipantes} />
                   </div>
 
                   {solapamientoDetectado && (
@@ -1354,7 +1352,7 @@ export const SmashZone3D: React.FC = () => {
                         alignItems: 'baseline',
                         paddingTop: '0.75rem',
                         marginTop: '0.5rem',
-                        borderTop: '2px solid var(--accent-rage)',
+                        borderTop: '2px solid var(--accent-fire)',
                       }}
                     >
                       <span
@@ -1370,7 +1368,7 @@ export const SmashZone3D: React.FC = () => {
                           fontFamily: 'var(--font-display)',
                           fontSize: '1.9rem',
                           fontWeight: 800,
-                          color: 'var(--accent-volt)',
+                          color: 'var(--accent-fire)',
                         }}
                       >
                         S/ {totalMostrado.toFixed(2)}
@@ -1425,14 +1423,14 @@ export const SmashZone3D: React.FC = () => {
                       style={{
                         marginTop: '0.85rem',
                         padding: '0.85rem',
-                        background: 'rgba(212, 255, 0, 0.08)',
-                        border: '1px solid var(--accent-volt)',
+                        background: 'rgba(0, 230, 118, 0.1)',
+                        border: '1px solid var(--accent-confirmed)',
                         fontFamily: 'var(--font-mono)',
                         fontSize: '0.74rem',
                       }}
                     >
                       <div
-                        style={{ color: 'var(--accent-volt)', fontWeight: 700 }}
+                        style={{ color: 'var(--accent-confirmed)', fontWeight: 700 }}
                       >
                         ✓ VOUCHER EMITIDO: {voucherEmitido.transaccionRef}
                       </div>
@@ -1448,7 +1446,7 @@ export const SmashZone3D: React.FC = () => {
             )}
 
             {/* SUB-VISTA 3: MIS RESERVAS (EXCLUSIVO DEL CLIENTE) */}
-            {finalStageTab === 'mis-reservas' && (
+            {isAuthenticated && finalStageTab === 'mis-reservas' && (
               <div className="keltic-table-wrap">
                 <table className="keltic-table">
                   <thead>
@@ -1478,14 +1476,14 @@ export const SmashZone3D: React.FC = () => {
                           <td
                             style={{
                               fontFamily: 'var(--font-mono)',
-                              color: 'var(--accent-volt)',
+                              color: 'var(--accent-fire)',
                               fontWeight: 700,
                             }}
                           >
                             S/ {r.montoTotal.toFixed(2)}
                           </td>
                           <td>
-                            <span className="keltic-badge badge-volt">
+                            <span className={`keltic-badge ${r.estado === 'Confirmada' ? 'badge-confirmed' : r.estado === 'Cancelada' ? 'badge-cancelled' : 'badge-pending'}`}>
                               {r.estado}
                             </span>
                           </td>
@@ -1556,19 +1554,11 @@ export const SmashZone3D: React.FC = () => {
         </div>
       </div>
 
-      {/* BARRA INFERIOR DE RECORRIDO DEL MAZO */}
+      {/* Progreso visual del recorrido */}
       <div
         className="scrolly-progress-bar"
         style={{ width: `${(scrollProgress * 100).toFixed(1)}%` }}
       />
-      <footer className="scrolly-bottom-hud">
-        <div>{currentStageLabel}</div>
-        <div>
-          PROGRESO DE SCROLL: {Math.round(scrollProgress * 100)}% • SOLO EL
-          SCROLL MUEVE EL MAZO
-        </div>
-        <div>TOTAL RESERVA: S/ {totalMostrado.toFixed(2)}</div>
-      </footer>
 
       {/* PISTA DE SCROLL DE 680VH */}
       <div className="scrolly-spacer-track" />
@@ -1609,7 +1599,7 @@ export const SmashZone3D: React.FC = () => {
             </div>
             <div className="ticket-row">
               <span>Rol de Acceso:</span>
-              <strong style={{ color: currentUser.rol === 'Cliente' ? 'var(--text-primary)' : 'var(--accent-ember)' }}>
+              <strong style={{ color: currentUser.rol === 'Cliente' ? 'var(--text-primary)' : 'var(--accent-fire)' }}>
                 {currentUser.rol}
               </strong>
             </div>
@@ -1642,7 +1632,7 @@ export const SmashZone3D: React.FC = () => {
                   onClick={() => {
                     setAuthModalOpen(false);
                     logout();
-                    navigate('/login', { replace: true });
+                    navigate('/', { replace: true });
                   }}
                 >
                   <LogOut size={14} />
@@ -1654,6 +1644,8 @@ export const SmashZone3D: React.FC = () => {
           </div>
         </div>
       )}
+
+      {profileOpen && <ClientProfileOverlay onClose={() => navigate('/', { replace: true })} />}
 
           </>
   );

@@ -10,7 +10,7 @@ import type {
   ReservaDetalleDTO,
   SalaDTO,
 } from '../types/api.types'
-import { API_ORIGIN, tokenStorage } from './http'
+import { API_ORIGIN, notifyUnauthorized, tokenStorage } from './http'
 
 export class ApiDomainError extends Error {
   status: number
@@ -462,6 +462,12 @@ export async function tryFetchLive<T>(
 
     const body = await res.json().catch(() => ({}))
     if (!res.ok) {
+      if (res.status === 401) {
+        if (accessToken) notifyUnauthorized()
+        throw new ApiDomainError(401, accessToken
+          ? 'Tu sesión venció. Inicia sesión de nuevo para continuar.'
+          : 'Inicia sesión para continuar.')
+      }
       let msg =
         body?.detail ||
         body?.title ||

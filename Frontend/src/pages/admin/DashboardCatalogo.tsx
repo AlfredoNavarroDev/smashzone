@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { X } from 'lucide-react'
 import * as salasApi from '../../api/salas'
 import * as paquetesApi from '../../api/paquetes'
 import * as inventarioApi from '../../api/inventario'
@@ -93,24 +94,32 @@ export default function DashboardCatalogo() {
     <div className="catalogo-page">
       {error && <p role="alert" className="form-error">{error}</p>}
 
+      <header className="catalogo-heading">
+        <span className="catalogo-eyebrow">GESTIÓN DEL CATÁLOGO</span>
+        <h1>Catálogo SmashZone</h1>
+        <p>Administra las salas, los paquetes y los objetos disponibles para reservar.</p>
+      </header>
+
       <div className="catalogo-tabs" role="tablist" aria-label="Catálogo">
         {(['salas', 'paquetes', 'inventario'] as Tab[]).map((t) => (
           <button
             key={t}
             type="button"
             role="tab"
+            aria-label={TITULOS[t]}
             aria-selected={tab === t}
             className={tab === t ? 'is-active' : ''}
             onClick={() => setTab(t)}
           >
-            {TITULOS[t]}
+            <span>{TITULOS[t]}</span><strong aria-hidden="true">{t === 'salas' ? salas.length : t === 'paquetes' ? paquetes.length : inventario.length}</strong>
           </button>
         ))}
       </div>
 
       {tab === 'salas' && (
-        <Card title="Salas" className="catalogo-card">
+        <Card className="catalogo-card">
           <div className="catalogo-card-header">
+            <div><span className="catalogo-eyebrow">ESPACIOS</span><h2>Salas</h2><p>Controla los espacios y su disponibilidad.</p></div>
             <Button onClick={() => setModal({ tipo: 'salas', modo: 'crear' })}>Nueva sala</Button>
           </div>
           <div className="table-wrap">
@@ -141,8 +150,9 @@ export default function DashboardCatalogo() {
       )}
 
       {tab === 'paquetes' && (
-        <Card title="Paquetes" className="catalogo-card">
+        <Card className="catalogo-card">
           <div className="catalogo-card-header">
+            <div><span className="catalogo-eyebrow">EXPERIENCIAS</span><h2>Paquetes</h2><p>Define precios, duración y capacidad.</p></div>
             <Button onClick={() => setModal({ tipo: 'paquetes', modo: 'crear' })}>Nuevo paquete</Button>
           </div>
           <div className="table-wrap">
@@ -174,8 +184,9 @@ export default function DashboardCatalogo() {
       )}
 
       {tab === 'inventario' && (
-        <Card title="Inventario" className="catalogo-card">
+        <Card className="catalogo-card">
           <div className="catalogo-card-header">
+            <div><span className="catalogo-eyebrow">OBJETOS</span><h2>Inventario</h2><p>Gestiona existencias y precios unitarios.</p></div>
             <Button onClick={() => setModal({ tipo: 'inventario', modo: 'crear' })}>Nuevo ítem</Button>
           </div>
           <div className="table-wrap">
@@ -300,7 +311,10 @@ function CatalogoModal({
           void onSubmit()
         }}
       >
-        <h2>{esEdicion ? 'Editar' : 'Crear'} {TITULOS[modal.tipo].toLowerCase().slice(0, -1) || TITULOS[modal.tipo]}</h2>
+        <div className="catalogo-modal-heading">
+          <div><span className="catalogo-eyebrow">{modal.tipo.toUpperCase()}</span><h2>{esEdicion ? 'Editar' : 'Crear'} {modal.tipo === 'salas' ? 'sala' : modal.tipo === 'paquetes' ? 'paquete' : 'ítem'}</h2></div>
+          <button type="button" className="catalogo-modal-close" aria-label="Cerrar formulario" onClick={onClose}><X size={20} /></button>
+        </div>
 
         <Field label="Nombre">
           <input value={nombre} onChange={(e) => setNombre(e.target.value)} required />

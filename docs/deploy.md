@@ -30,9 +30,19 @@ o configuración del servicio de hosting, nunca hardcodeados en
     "Issuer": "https://<tu-api>.<dominio>",
     "Audience": "https://<tu-frontend>.<dominio>",
     "DurationInMinutes": 120
+  },
+  "SeedAdmin": {
+    "Email": "admin@tu-dominio.com",
+    "Password": "<contraseña inicial segura>"
   }
 }
 ```
+
+`Database/script.sql` es solo para una base nueva: **elimina y recrea**
+`SmashZoneDB`. Carga roles, estados, métodos de pago y catálogo, sin usuarios,
+reservas ni pagos de muestra. Configurar `SeedAdmin` mediante variables de
+entorno para crear la cuenta administradora inicial al arrancar la API.
+No ejecutar ese script sobre una base con datos que se deban conservar.
 
 ### Frontend
 
@@ -44,7 +54,8 @@ hardcodeada en el código.
 ## Checklist antes de desplegar
 
 - [ ] Elegir plataforma final (actualizar este documento).
-- [ ] Migraciones de EF Core aplicadas en la base de datos de producción.
+- [ ] Esquema y catálogos inicializados en una base nueva con `Database/script.sql`.
+- [ ] `SeedAdmin:Email` y `SeedAdmin:Password` configurados en el Backend.
 - [ ] `JwtSettings.Secret` real generado (no el de ejemplo del spec).
 - [ ] CORS configurado en el Backend para permitir el dominio del Frontend.
 - [ ] Variable `VITE_API_URL` del Frontend apuntando a la URL real del
