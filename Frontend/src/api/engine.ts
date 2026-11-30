@@ -1,8 +1,6 @@
 // ============================================================================
-// MOTOR HÍBRIDO DE CATÁLOGO/RESERVAS/PAGOS
-// Intenta backend real (.NET) primero; si no responde, cae a un motor de
-// simulación local (mock DB persistida en localStorage) que replica 1:1 las
-// reglas de negocio del backend. Portado desde smashzoneApi.ts.
+// Cliente API para catálogo/reservas/pagos. El simulador local es optativo
+// y solo se activa con VITE_ENABLE_MOCK=true para prototipos aislados.
 // ============================================================================
 import type {
   AdminUsuarioDTO,
@@ -12,6 +10,7 @@ import type {
   ReservaDetalleDTO,
   SalaDTO,
 } from '../types/api.types'
+import { API_ORIGIN, notifyUnauthorized, tokenStorage } from './http'
 
 export class ApiDomainError extends Error {
   status: number
@@ -421,26 +420,29 @@ export function resetMockDatabase(): MockDatabase {
   return initial
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5021/api'
-
-let isBackendLive = false
+const API_BASE_URL = `${API_ORIGIN}/api`
+const mockEnabled = import.meta.env.VITE_ENABLE_MOCK === 'true'
 
 export function getEngineMode(): 'LIVE_API' | 'SIMULATION_ENGINE' {
-  return isBackendLive ? 'LIVE_API' : 'SIMULATION_ENGINE'
+  return mockEnabled ? 'SIMULATION_ENGINE' : 'LIVE_API'
 }
 
 export async function tryFetchLive<T>(
   path: string,
   options: RequestInit = {},
   token?: string | null,
-  timeoutMs = 900
+  timeoutMs = 10000
 ): Promise<{ handled: true; data: T } | { handled: false }> {
+  // El modo demo se activa deliberadamente, antes de cualquier petición.
+  // Nunca se simula una mutación después de un timeout: podría haberse guardado en el servidor.
+  if (mockEnabled) return { handled: false }
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
   }
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`
+  const accessToken = token ?? tokenStorage.get()
+  if (accessToken) {
+    headers['Authorization'] = `Bearer ${accessToken}`
   }
 
   const controller = new AbortController()
@@ -453,7 +455,6 @@ export async function tryFetchLive<T>(
       signal: controller.signal,
     })
     clearTimeout(timeout)
-    isBackendLive = true
 
     if (res.status === 204) {
       return { handled: true, data: undefined as unknown as T }
@@ -461,6 +462,12 @@ export async function tryFetchLive<T>(
 
     const body = await res.json().catch(() => ({}))
     if (!res.ok) {
+      if (res.status === 401) {
+        if (accessToken) notifyUnauthorized()
+        throw new ApiDomainError(401, accessToken
+          ? 'Tu sesión venció. Inicia sesión de nuevo para continuar.'
+          : 'Inicia sesión para continuar.')
+      }
       let msg =
         body?.detail ||
         body?.title ||
@@ -480,8 +487,6 @@ export async function tryFetchLive<T>(
     if (err instanceof ApiDomainError) {
       throw err
     }
-    // Red caída o backend local apagado -> activamos Motor Transaccional Simulado
-    isBackendLive = false
-    return { handled: false }
+    throw new ApiDomainError(503, 'No se pudo conectar con SmashZone. Revisa la conexión e inténtalo de nuevo.')
   }
 }

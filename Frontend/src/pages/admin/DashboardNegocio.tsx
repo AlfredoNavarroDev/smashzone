@@ -4,6 +4,9 @@ import { createPortal } from 'react-dom'
 import * as reportes from '../../api/reportes'
 import type { HoraPico, IngresoMes, PaqueteDemanda } from '../../api/types'
 import { Button } from '../../components/ui'
+import { Link, useLocation } from 'react-router-dom'
+import DashboardCatalogo from './DashboardCatalogo'
+import AdminSectionNav from './AdminSectionNav'
 import './DashboardNegocio.css'
 import GlassPanelSurface from '../../components/ui/glass-panel-surface'
 import GlassMosaic from '../../components/ui/glass-mosaic'
@@ -114,7 +117,7 @@ function IngresosChart({ ingresos, periodo, vista, onPeriodoChange, onVistaChang
             ))}
           </div>
           <div className="metric-importes-total">
-            <div className="metric-importes-amount"><strong>{moneda.format(total)}</strong><span>Pagos completados en el período</span></div>
+          <div className="metric-importes-amount"><strong>{moneda.format(total)}</strong><span>Pagos exitosos recibidos en el período</span></div>
           </div>
           <ul>{meses.map((mes) => <li key={mes.clave} className={mes.total > 0 ? 'con-ingresos' : ''}><div><span>{mes.etiqueta} <small>{mes.clave.slice(0, 4)}</small></span><strong>{moneda.format(mes.total)}</strong></div><div className="metric-importes-track" aria-hidden="true"><i style={{ width: `${mes.total / maximo * 100}%` }} /></div></li>)}</ul>
           <p className="metric-importes-foot">{meses.filter((mes) => mes.total > 0).length} de {periodo} meses con ingresos</p>
@@ -148,7 +151,7 @@ function BarrasHorizontales({
   )
 }
 
-export default function DashboardNegocio() {
+function ResumenNegocio() {
   const [datos, setDatos] = useState<DatosReportes | null>(null)
   const [error, setError] = useState('')
   const [periodo, setPeriodo] = useState(6)
@@ -184,26 +187,27 @@ export default function DashboardNegocio() {
   const horaPico = datos?.horas[0]
 
   return (
+    <>
     <GlassMosaic>
 
 
       {error && <div className="negocio-error" role="alert"><span>{error}</span><Button variant="ghost" onClick={() => void cargar()}>Reintentar</Button></div>}
 
       <section className="negocio-kpis" aria-label="Indicadores principales">
-        <div className="negocio-kpi negocio-kpi-highlight"><GlassPanelSurface piece="income" /><span>INGRESOS · {periodo} MESES</span><strong>{datos ? moneda.format(totalIngresos) : '—'}</strong><small>Pagos completados</small></div>
-        <div className="negocio-kpi"><GlassPanelSurface piece="bookings" /><span>RESERVAS</span><strong>{datos ? totalReservas : '—'}</strong><small>Histórico sin canceladas</small></div>
+        <div className="negocio-kpi negocio-kpi-highlight"><GlassPanelSurface piece="income" /><span>INGRESOS · {periodo} MESES</span><strong>{datos ? moneda.format(totalIngresos) : '—'}</strong><small>Solo pagos exitosos</small></div>
+        <div className="negocio-kpi"><GlassPanelSurface piece="bookings" /><span>RESERVAS</span><strong>{datos ? totalReservas : '—'}</strong><small>Incluye pendientes de pago</small><Link className="negocio-kpi-link" to="/admin/usuarios#reservas">Gestionar reservas ↗</Link></div>
         <div className="negocio-kpi"><GlassPanelSurface piece="leader" /><span>PAQUETE LÍDER</span><strong className="negocio-kpi-text">{datos ? lideresEmpatados > 1 ? 'Empate' : paqueteLider?.paquete ?? 'Sin datos' : '—'}</strong><small>{paqueteLider ? lideresEmpatados > 1 ? `${lideresEmpatados} paquetes con ${reservasTexto(paqueteLider.totalReservas)}` : reservasTexto(paqueteLider.totalReservas) : 'Por demanda'}</small></div>
         <div className="negocio-kpi"><GlassPanelSurface piece="peak" /><span>HORA PICO</span><strong>{datos ? horaPico ? `${String(horaPico.hora).padStart(2, '0')}:00` : '—' : '—'}</strong><small>Inicio de reservas</small></div>
       </section>
 
       <section className="negocio-card negocio-main-card" aria-labelledby="ingresos-titulo"><GlassPanelSurface piece="chart" warm />
-        <div className="negocio-card-heading"><h2 id="ingresos-titulo">Ingresos por mes</h2></div>
+          <div className="negocio-card-heading"><div><h2 id="ingresos-titulo">Ingresos por mes</h2><p>Pagos exitosos según fecha de cobro</p></div></div>
         {datos ? <IngresosChart ingresos={datos.ingresos} periodo={periodo} vista={vista} onPeriodoChange={setPeriodo} onVistaChange={setVista} /> : <div className="negocio-chart-loading">Cargando ingresos…</div>}
       </section>
 
       <div className="negocio-secondary-grid">
         <section className="negocio-card" aria-labelledby="paquetes-titulo"><GlassPanelSurface piece="packages" />
-          <div className="negocio-card-heading"><div><h2 id="paquetes-titulo">Paquetes más demandados</h2><p>Reservas históricas sin canceladas</p></div></div>
+          <div className="negocio-card-heading"><div><h2 id="paquetes-titulo">Paquetes más demandados</h2><p>Reservas no canceladas, incluidas las pendientes de pago</p></div></div>
           {datos ? <BarrasHorizontales items={datos.paquetes.slice(0, 5).map((p) => ({ etiqueta: p.paquete, cantidad: p.totalReservas, detalle: reservasTexto(p.totalReservas) }))} vacio="Aún no hay reservas para comparar paquetes." /> : <p className="negocio-empty">Cargando paquetes…</p>}
         </section>
         <section className="negocio-card" aria-labelledby="horas-titulo"><GlassPanelSurface piece="hours" />
@@ -222,5 +226,19 @@ export default function DashboardNegocio() {
         <ShardIconLink to="/perfil" className="negocio-profile-action" label="Gestionar cuenta" direction="right"><GlassPanelSurface piece="profile" warm="bottom-right" /></ShardIconLink>
       </section>
     </GlassMosaic>
+    </>
   )
+}
+
+export default function DashboardNegocio() {
+  const { hash } = useLocation()
+  const catalogoActivo = hash === '#catalogo'
+  useEffect(() => { if (window.scrollY) window.scrollTo(0, 0) }, [hash])
+  return <>
+    <AdminSectionNav current={catalogoActivo ? 'catalogo' : 'resumen'} sections={[
+      { key: 'resumen', label: 'Resumen', to: '/admin' },
+      { key: 'catalogo', label: 'Catálogo', to: '/admin#catalogo' },
+    ]} />
+    {catalogoActivo ? <DashboardCatalogo /> : <ResumenNegocio />}
+  </>
 }

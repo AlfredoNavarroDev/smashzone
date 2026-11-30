@@ -207,7 +207,7 @@ WHERE DocumentoIdentidad IS NOT NULL;
 GO
 
 -- ============================================================================
--- 6. POBLACIÓN DE DATOS SEMILLA (SEED DATA COMPLETO)
+-- 6. DATOS INICIALES DE CONFIGURACIÓN Y CATÁLOGO
 -- ============================================================================
 
 -- 6.1 ROLES
@@ -270,80 +270,8 @@ INSERT INTO ItemsExtras (Nombre, Categoria, PrecioUnitario, StockDisponible, Act
 ('Parabrisas de Auto', 'Especiales', 45.00, 2, 1),
 ('Silla de Oficina', 'Mobiliario', 16.00, 7, 1);
 
--- 6.7 USUARIOS (ADMIN, STAFF Y CLIENTES)
-DECLARE @IdAdmin UNIQUEIDENTIFIER = NEWID();
-DECLARE @IdStaff1 UNIQUEIDENTIFIER = NEWID();
-DECLARE @IdStaff2 UNIQUEIDENTIFIER = NEWID();
-DECLARE @IdCliente1 UNIQUEIDENTIFIER = NEWID();
-DECLARE @IdCliente2 UNIQUEIDENTIFIER = NEWID();
-DECLARE @IdCliente3 UNIQUEIDENTIFIER = NEWID();
-
-INSERT INTO Usuarios (Id, IdRol, Nombre, Apellido, Email, PasswordHash, Telefono, DocumentoIdentidad, Activo) VALUES 
-(@IdAdmin, 1, 'Admin', 'SmashZone', 'admin@smashzone.com', 'AQAAAAEAACcQAAAAEHhashedpasswordexample...', '999888777', '00000000', 1),
-(@IdStaff1, 2, 'Carlos', 'Mendoza', 'carlos.mendoza@smashzone.com', 'AQAAAAEAACcQAAAAEHSampleHashStaff1...', '987654321', '45879632', 1),
-(@IdStaff2, 2, 'Lucía', 'Fernández', 'lucia.fernandez@smashzone.com', 'AQAAAAEAACcQAAAAEHSampleHashStaff2...', '987654322', '45879633', 1),
-(@IdCliente1, 3, 'Ana', 'García', 'ana.garcia@gmail.com', 'AQAAAAEAACcQAAAAEHSampleHashClient1...', '912345678', '71234567', 1),
-(@IdCliente2, 3, 'Roberto', 'Gómez', 'roberto.gomez@hotmail.com', 'AQAAAAEAACcQAAAAEHSampleHashClient2...', '923456789', '72345678', 1),
-(@IdCliente3, 3, 'Valeria', 'Rios', 'v.rios@yahoo.com', 'AQAAAAEAACcQAAAAEHSampleHashClient3...', '934567890', '73456789', 1);
-
--- 6.8 RESERVAS Y SUS TRANSACCIONES CONEXAS
-DECLARE @Reserva1 UNIQUEIDENTIFIER = NEWID();
-DECLARE @Reserva2 UNIQUEIDENTIFIER = NEWID();
-DECLARE @Reserva3 UNIQUEIDENTIFIER = NEWID();
-
--- Reserva 1: Completada con extras y pago
-INSERT INTO Reservas (Id, IdCliente, IdSala, IdPaquete, IdEstado, FechaHoraInicio, FechaHoraFin, NumParticipantes, MontoPaquete, MontoExtras, NotasEspeciales, FechaCreacion)
-VALUES (
-    @Reserva1, @IdCliente1, 1, 2, 4, 
-    DATEADD(DAY, -2, GETUTCDATE()), DATEADD(MINUTE, 30, DATEADD(DAY, -2, GETUTCDATE())), 
-    2, 45.00, 18.00, 'Celebración de aniversario.', DATEADD(DAY, -5, GETUTCDATE())
-);
-
-INSERT INTO DetallesReservaExtras (IdReserva, IdItemExtra, Cantidad, PrecioUnitarioHistorico) VALUES 
-(@Reserva1, 6, 1, 18.00); -- 1x Laptop Obsoleta
-
-INSERT INTO Pagos (IdReserva, IdMetodoPago, Monto, TransaccionRef, Exitoso, FechaPago) VALUES
-(@Reserva1, 1, 63.00, 'TXN-CULQI-998811', 1, DATEADD(DAY, -5, GETUTCDATE()));
-
-INSERT INTO ExencionesResponsabilidad (IdReserva, Firmado, FechaFirma, EnlaceDocumentoPDF) VALUES
-(@Reserva1, 1, DATEADD(DAY, -2, GETUTCDATE()), 'https://storage.smashzone.com/waivers/waiver-res1.pdf');
-
--- Historial de estados Reserva 1: ciclo completo Pendiente -> Confirmada -> EnProceso -> Completada
-INSERT INTO HistorialEstadosReserva (IdReserva, IdEstadoAnterior, IdEstadoNuevo, IdUsuarioCambio, FechaCambio) VALUES
-(@Reserva1, NULL, 1, NULL, DATEADD(DAY, -5, GETUTCDATE())),
-(@Reserva1, 1, 2, @IdStaff1, DATEADD(HOUR, 2, DATEADD(DAY, -5, GETUTCDATE()))),
-(@Reserva1, 2, 3, @IdStaff1, DATEADD(DAY, -2, GETUTCDATE())),
-(@Reserva1, 3, 4, @IdStaff1, DATEADD(MINUTE, 30, DATEADD(DAY, -2, GETUTCDATE())));
-
--- Reserva 2: Confirmada
-INSERT INTO Reservas (Id, IdCliente, IdSala, IdPaquete, IdEstado, FechaHoraInicio, FechaHoraFin, NumParticipantes, MontoPaquete, MontoExtras, NotasEspeciales, FechaCreacion)
-VALUES (
-    @Reserva2, @IdCliente2, 2, 3, 2, 
-    DATEADD(DAY, 1, GETUTCDATE()), DATEADD(MINUTE, 45, DATEADD(DAY, 1, GETUTCDATE())), 
-    4, 85.00, 30.00, 'Solicitan grabación en video.', DATEADD(DAY, -1, GETUTCDATE())
-);
-
-INSERT INTO DetallesReservaExtras (IdReserva, IdItemExtra, Cantidad, PrecioUnitarioHistorico) VALUES 
-(@Reserva2, 1, 2, 15.00); -- 2x TV CRT 21"
-
-INSERT INTO Pagos (IdReserva, IdMetodoPago, Monto, TransaccionRef, Exitoso, FechaPago) VALUES
-(@Reserva2, 2, 115.00, 'TRANSF-BCP-445566', 1, DATEADD(DAY, -1, GETUTCDATE()));
-
--- Historial de estados Reserva 2: Pendiente -> Confirmada
-INSERT INTO HistorialEstadosReserva (IdReserva, IdEstadoAnterior, IdEstadoNuevo, IdUsuarioCambio, FechaCambio) VALUES
-(@Reserva2, NULL, 1, NULL, DATEADD(DAY, -1, GETUTCDATE())),
-(@Reserva2, 1, 2, @IdStaff2, DATEADD(HOUR, 3, DATEADD(DAY, -1, GETUTCDATE())));
-
--- Reserva 3: Pendiente
-INSERT INTO Reservas (Id, IdCliente, IdSala, IdPaquete, IdEstado, FechaHoraInicio, FechaHoraFin, NumParticipantes, MontoPaquete, MontoExtras, NotasEspeciales, FechaCreacion)
-VALUES (
-    @Reserva3, @IdCliente3, 4, 4, 1,
-    DATEADD(DAY, 3, GETUTCDATE()), DATEADD(MINUTE, 25, DATEADD(DAY, 3, GETUTCDATE())),
-    1, 35.00, 0.00, 'Cliente primerizo.', GETUTCDATE()
-);
-
--- Historial de estados Reserva 3: recien creada, sin cambios de Staff aun
-INSERT INTO HistorialEstadosReserva (IdReserva, IdEstadoAnterior, IdEstadoNuevo, IdUsuarioCambio, FechaCambio) VALUES
-(@Reserva3, NULL, 1, NULL, GETUTCDATE());
+-- Las cuentas se crean desde la aplicación. La cuenta inicial de administración
+-- se configura con SeedAdmin:Email y SeedAdmin:Password al arrancar la API.
+-- Reservas y pagos se crean por operaciones reales; los reportes empiezan vacíos.
 
 GO

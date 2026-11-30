@@ -1,5 +1,5 @@
 .usuarios-page {
-  --users-fire: #ff7024;
+  --users-fire: var(--brand-fire);
   width: min(100%, 1490px);
   margin: 0 auto;
   padding: 0 0 40px;
@@ -149,7 +149,7 @@
 .usuarios-select-menu { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 20; padding: 5px; border: 0; background: #151312; box-shadow: 0 16px 35px #000b; }
 .usuarios-select-menu button { display: block; width: 100%; padding: 11px 12px; border: 0; background: transparent; color: #e8e3df; text-align: left; font: inherit; font-size: .78rem; cursor: pointer; }
 .usuarios-select-menu button:hover, .usuarios-select-menu button:focus-visible { background: #ff70242b; color: #fff; }
-.usuarios-select-menu button[aria-selected='true'] { background: #ff7024; color: #190d06; font-weight: 750; }
+.usuarios-select-menu button[aria-selected='true'] { background: var(--brand-fire); color: #190d06; font-weight: 750; }
 .usuarios-tools:has(.usuarios-select[aria-expanded='true']) { z-index: 5; }
 .usuarios-clear { border: 0; background: transparent; color: var(--users-fire); font: inherit; font-size: .76rem; padding: 12px 0; cursor: pointer; }
 

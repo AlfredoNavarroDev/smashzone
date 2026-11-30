@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { useParams } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
 import * as admin from '../../api/admin'
 import type { AdminUsuario, FiltroUsuarios, Paginado, Rol, UsuariosResumen } from '../../api/types'
 import { Badge, Button, Card } from '../../components/ui'
@@ -8,6 +8,8 @@ import './DashboardUsuarios.css'
 import UsersGlass from './UsersGlass'
 import GlassMosaic from '../../components/ui/glass-mosaic'
 import { useAuth } from '../../context/useAuth'
+import AdminSesiones from './AdminSesiones'
+import AdminSectionNav from './AdminSectionNav'
 
 const REFRESCO_MS = 30_000
 const TAMANO = 10
@@ -98,7 +100,7 @@ function RegistrosChart({ datos }: { datos: UsuariosResumen['registrosPorDia'] }
   )
 }
 
-export default function DashboardUsuarios() {
+function DirectorioUsuarios() {
   const { usuario: yo } = useAuth()
   const { id: idDesdeRuta } = useParams<{ id?: string }>()
   const [resumen, setResumen] = useState<UsuariosResumen | null>(null)
@@ -241,4 +243,17 @@ export default function DashboardUsuarios() {
       </GlassMosaic>
     </div>
   )
+}
+
+export default function DashboardUsuarios() {
+  const { hash } = useLocation()
+  const reservasActivas = hash === '#reservas'
+  useEffect(() => { if (window.scrollY) window.scrollTo(0, 0) }, [hash])
+  return <>
+    <AdminSectionNav current={reservasActivas ? 'reservas' : 'directorio'} sections={[
+      { key: 'directorio', label: 'Directorio de usuarios', to: '/admin/usuarios' },
+      { key: 'reservas', label: 'Gestionar reservas', to: '/admin/usuarios#reservas' },
+    ]} />
+    {reservasActivas ? <AdminSesiones /> : <DirectorioUsuarios />}
+  </>
 }

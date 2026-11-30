@@ -29,6 +29,7 @@ describe('AuthProvider', () => {
   beforeEach(() => {
     vi.mocked(authApi.login).mockResolvedValue({ token: 'tok', expiraEn: '', usuario: ana })
     vi.mocked(authApi.heartbeat).mockResolvedValue(undefined)
+    vi.mocked(authApi.obtenerPerfil).mockResolvedValue(ana)
   })
   afterEach(() => vi.useRealTimers())
 

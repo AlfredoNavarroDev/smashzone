@@ -128,6 +128,14 @@ export const ShatterCanvas: React.FC = () => {
     const slashTrail: TrailPoint[] = [];
     const sparks: Spark[] = [];
     const cracks: ImpactCrack[] = [];
+    const maxCracks = 3;
+    const maxSparks = 90;
+    const maxTrailPoints = 24;
+    const minImpactIntervalMs = 160;
+    let lastImpactAt = -Infinity;
+    const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
+    let isPageVisible = !document.hidden;
+    let isInViewport = true;
 
     const mouse = {
       x: width / 2,
@@ -139,7 +147,7 @@ export const ShatterCanvas: React.FC = () => {
 
     const spawnSparks = (x: number, y: number, count: number, baseVx = 0, baseVy = 0, power = 1) => {
       const sparkColors = ['#FFF7D6', '#FFD166', '#FF6B00', '#FF2A2A'];
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < Math.min(count, maxSparks - sparks.length); i++) {
         const angle = Math.random() * Math.PI * 2;
         const speed = (Math.random() * 11 + 3.5) * power;
         const vx = baseVx * 0.2 + Math.cos(angle) * speed;
@@ -160,6 +168,14 @@ export const ShatterCanvas: React.FC = () => {
     };
 
     const handleMouseMove = (e: MouseEvent) => {
+      // El perfil flotante conserva el escenario detrás, pero no necesita
+      // repintar el canvas de pantalla completa al mover el puntero encima.
+      if ((e.target as Element | null)?.closest('.perfil-overlay')) {
+        mouse.prevX = mouse.x = e.clientX;
+        mouse.prevY = mouse.y = e.clientY;
+        mouse.active = false;
+        return;
+      }
       const vx = e.clientX - mouse.prevX;
       const vy = e.clientY - mouse.prevY;
       const speed = Math.hypot(vx, vy);
@@ -171,21 +187,26 @@ export const ShatterCanvas: React.FC = () => {
       mouse.active = true;
 
       // Agregar nodo a la estela de corte (Slash)
-      slashTrail.push({
+      if (!isCoarsePointer) slashTrail.push({
         x: e.clientX,
         y: e.clientY,
         life: 1.0,
         width: Math.min(14, Math.max(2.5, speed * 0.28)),
       });
+      if (slashTrail.length > maxTrailPoints) slashTrail.splice(0, slashTrail.length - maxTrailPoints);
 
       // Si el corte es rápido, desprende chispas incandescentes de fricción
       if (speed > 14) {
-        const sparkCount = Math.min(6, Math.floor(speed / 12));
+        const sparkCount = Math.min(3, Math.floor(speed / 20));
         spawnSparks(e.clientX, e.clientY, sparkCount, vx, vy, 0.55);
       }
     };
 
     const triggerImpactAt = (ix: number, iy: number) => {
+      const now = performance.now();
+      if (now - lastImpactAt < minImpactIntervalMs) return;
+      lastImpactAt = now;
+      if (cracks.length >= maxCracks) cracks.shift();
       cracks.push({
         x: ix,
         y: iy,
@@ -193,7 +214,7 @@ export const ShatterCanvas: React.FC = () => {
         flash: 1.0,
         branches: generateCrackBranches(ix, iy),
       });
-      spawnSparks(ix, iy, 42, 0, 0, 1.35);
+      spawnSparks(ix, iy, 22, 0, 0, 1.15);
       // Sin document.body.animate: evita romper stacking context y position:fixed del DOM
     };
 
@@ -208,7 +229,7 @@ export const ShatterCanvas: React.FC = () => {
     const handleMouseDown = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
       // No generar grietas invasivas si el usuario está interactuando con controles de la web
-      if (target?.closest('input, button, select, textarea, a, [role="button"], .keltic-modal')) {
+      if (target?.closest('input, button, select, textarea, a, [role="button"], .keltic-modal, .perfil-overlay')) {
         return;
       }
       triggerImpactAt(e.clientX, e.clientY);
@@ -220,7 +241,10 @@ export const ShatterCanvas: React.FC = () => {
 
     let rafId = 0;
     const render = () => {
+      rafId = 0;
+      if (!isPageVisible || !isInViewport) return;
       ctx.clearRect(0, 0, width, height);
+      let hasMotion = false;
 
       // 1. Iluminación atmosférica sutil de taller/búnker sobre el cursor
       if (mouse.active) {
@@ -238,11 +262,12 @@ export const ShatterCanvas: React.FC = () => {
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, width, height);
       }
+      hasMotion = cracks.length > 0 || sparks.length > 0 || slashTrail.length > 1;
 
       // 2. Dibujar Grietas de Impacto en Vidrio (Cracks)
       for (let i = cracks.length - 1; i >= 0; i--) {
         const c = cracks[i];
-        c.life -= 0.008;
+        c.life -= 0.018;
         c.flash = Math.max(0, c.flash - 0.08);
 
         if (c.life <= 0) {
@@ -356,17 +381,40 @@ export const ShatterCanvas: React.FC = () => {
       }
       ctx.restore();
 
-      rafId = requestAnimationFrame(render);
+      if (hasMotion) rafId = requestAnimationFrame(render);
     };
 
-    rafId = requestAnimationFrame(render);
+    const wake = (event?: Event) => {
+      if (event instanceof MouseEvent && (event.target as Element | null)?.closest('.perfil-overlay')) return;
+      if (!rafId && isPageVisible && isInViewport) rafId = requestAnimationFrame(render);
+    };
+    const onVisibilityChange = () => {
+      isPageVisible = !document.hidden;
+      if (!isPageVisible && rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      else wake();
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      isInViewport = entry.isIntersecting;
+      if (!isInViewport && rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      else wake();
+    });
+    observer.observe(canvas);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('smashzone:impact', wake);
+    window.addEventListener('mousedown', wake);
+    window.addEventListener('mousemove', wake);
 
     return () => {
       cancelAnimationFrame(rafId);
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mousedown', handleMouseDown);
       window.removeEventListener('smashzone:impact', handleCustomImpact);
+      window.removeEventListener('smashzone:impact', wake);
+      window.removeEventListener('mousedown', wake);
+      window.removeEventListener('mousemove', wake);
     };
   }, []);
 

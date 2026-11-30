@@ -2,11 +2,8 @@ import { loadDb, saveDb, nowIso, tryFetchLive, ApiDomainError } from './engine'
 import type { CrearPagoDTO, UsuarioDTO, VoucherDTO } from '../types/api.types'
 
 export async function procesarPago(dto: CrearPagoDTO, actor: UsuarioDTO, token?: string | null): Promise<VoucherDTO> {
-  // Timeout más largo que el resto de endpoints: /pagos llama a la API real de
-  // Culqi desde el backend (red + TLS + su propio procesamiento), el timeout
-  // genérico de 900ms del motor híbrido se queda corto y hace caer al motor
-  // simulado a mitad del pago, aunque el backend sí lo terminó procesando.
-  const live = await tryFetchLive<VoucherDTO>('/pagos', { method: 'POST', body: JSON.stringify(dto) }, token, 8000)
+  // La pasarela puede tardar; ante un timeout no se simula ni se reintenta el cobro.
+  const live = await tryFetchLive<VoucherDTO>('/pagos', { method: 'POST', body: JSON.stringify(dto) }, token, 20000)
   if (live.handled) return live.data
 
   const db = loadDb()

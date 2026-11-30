@@ -79,5 +79,5 @@ npm run build
 ```
 
 > **Modo Híbrido (Conectado al Backend o Modo Práctica Autónomo):**  
-> La aplicación intenta conectarse automáticamente a `VITE_API_URL` (por defecto `http://localhost:5021/api`). Si el backend `.NET 10` no está encendido mientras practicas diseño frontend, el cliente API activa automáticamente un **Motor Mock Transaccional Inteligente** que simula exactamente los contratos de `api-contracts.md` (incluyendo validación de solapamiento de horarios `409 Conflict`, descuento de stock de extras, máquina de estados de reservas y agregaciones de reportes).
+> La aplicación usa `VITE_API_URL` (por defecto `http://localhost:5021/api`). El login, el catálogo, las reservas, los pagos y las vistas de admin y cliente consultan el backend. Si no responde, se muestra un error; no se registra un pago o reserva de prueba. `VITE_ENABLE_MOCK=true` habilita el simulador local de catálogo, reservas y pagos únicamente para prototipos aislados.
 
