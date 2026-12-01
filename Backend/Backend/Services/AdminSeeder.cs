@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Backend.Services;
 
 /// <summary>
-/// Garantiza una cuenta Admin utilizable en desarrollo. Solo actúa si existen
+/// Garantiza una cuenta Admin inicial. Solo actúa si existen
 /// <c>SeedAdmin:Email</c> y <c>SeedAdmin:Password</c> (user-secrets / variables de entorno);
 /// así ninguna contraseña vive en el repositorio.
 /// </summary>

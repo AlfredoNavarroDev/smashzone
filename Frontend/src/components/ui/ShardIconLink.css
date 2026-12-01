@@ -19,7 +19,7 @@
 .shard-icon-link:is(:hover,:focus-visible) .shard-icon-arrow { transform: translateX(-3px); }
 .shard-icon-link:focus-visible .shard-icon-wash { opacity: .3; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .shard-icon-link:hover { animation: shard-tremor 320ms ease-out; }
+  .shard-icon-link:hover .shard-icon-arrow { animation: shard-tremor 320ms ease-out; }
 }
 @keyframes shard-tremor {
   0%, 100% { translate: 0 0; }

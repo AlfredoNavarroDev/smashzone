@@ -136,7 +136,10 @@ dotnet ef dbcontext scaffold "Server=localhost,1433;Initial Catalog=SmashZoneDB;
 - `UltimoAcceso` (`DATETIME2 NULL`): último login exitoso.
 - `UltimaActividad` (`DATETIME2 NULL`): último heartbeat o login; un usuario está *online* si es menor a 5 minutos.
 
-Los usuarios de ejemplo del script traen hashes ficticios (no se puede iniciar sesión con ellos).
-En desarrollo, definir `SeedAdmin:Email` y `SeedAdmin:Password` en `appsettings.Development.json`
-(ver `appsettings.Development.example.json`) hace que la API cree/actualice ese Admin con un hash BCrypt real al arrancar.
+El script crea roles, estados, métodos de pago y el catálogo. No crea usuarios,
+reservas ni pagos de ejemplo. Para crear el primer Admin, definir
+`SeedAdmin:Email` y `SeedAdmin:Password` en la configuración del Backend
+(en desarrollo, ver `appsettings.Development.example.json`; en producción,
+usar variables de entorno). La API crea o actualiza esa cuenta con un hash
+BCrypt al arrancar.
 

@@ -3,16 +3,18 @@ import { Link } from 'react-router-dom';
 import { listarReservas, cambiarEstadoReserva } from '../../api/reservas';
 import { procesarPago } from '../../api/pagos';
 import type { ReservaDetalleDTO, UsuarioDTO } from '../../types/api.types';
+import { tokenStorage } from '../../api/http';
 import { useAuth } from '../../context/useAuth';
-import './DashboardNegocio.css';
+import './AdminSesiones.css';
 
 export default function AdminSesiones() {
   const { usuario } = useAuth();
   const [reservas, setReservas] = useState<ReservaDetalleDTO[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState('');
 
-  const token = localStorage.getItem('smashzone.token') || '';
-  const currentUser: UsuarioDTO = usuario
+  const token = tokenStorage.get();
+  const currentUser: UsuarioDTO | null = usuario
     ? {
         id: usuario.id,
         nombre: usuario.nombre,
@@ -24,27 +26,30 @@ export default function AdminSesiones() {
         activo: usuario.activo,
         fechaRegistro: usuario.fechaRegistro ?? new Date().toISOString(),
       }
-    : {
-        id: 'usr-admin-demo',
-        nombre: 'Admin',
-        apellido: 'SmashZone',
-        email: 'admin@smashzone.pe',
-        telefono: '999999999',
-        documentoIdentidad: '72345678',
-        rol: 'Admin',
-        activo: true,
-        fechaRegistro: new Date().toISOString(),
-      };
+    : null;
 
   const cargar = async () => {
     setCargando(true);
+    setError('');
     try {
+      if (!currentUser || !token) throw new Error('Inicia sesión para ver las reservas.');
       const data = await listarReservas(currentUser, undefined, token);
       setReservas(data);
-    } catch {
-      // fallback (motor de simulación) manejado dentro de listarReservas
+    } catch (err) {
+      setReservas([]);
+      setError(err instanceof Error ? err.message : 'No se pudieron cargar las reservas.');
     } finally {
       setCargando(false);
+    }
+  };
+
+  const ejecutar = async (operacion: () => Promise<unknown>) => {
+    setError('');
+    try {
+      await operacion();
+      await cargar();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo actualizar la reserva.');
     }
   };
 
@@ -53,32 +58,33 @@ export default function AdminSesiones() {
   }, []);
 
   return (
-    <div className="negocio-mosaic" style={{ padding: '1.5rem 0' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+    <section className="admin-reservations">
+      <div className="admin-reservations-header">
         <div>
-          <span className="section-index-tag" style={{ color: 'var(--accent-volt)', letterSpacing: '0.12em', fontSize: '0.78rem' }}>
-            // OPERACIONES DE PISTA & STAFF
+          <span className="section-index-tag">
+            OPERACIONES
           </span>
-          <h1 style={{ margin: '0.3rem 0 0', fontFamily: 'var(--font-display)', fontSize: '2rem', color: '#fff' }}>
-            CONTROL DE BÓVEDAS EN VIVO
+          <h1>
+            Gestión de reservas
           </h1>
         </div>
         <button
           type="button"
           onClick={cargar}
-          className="btn-keltic-outline"
-          style={{ padding: '0.45rem 1rem', fontSize: '0.8rem' }}
+          className="admin-reservations-refresh"
         >
-          {cargando ? 'Actualizando…' : 'Refrescar Sesiones'}
+          {cargando ? 'Actualizando…' : 'Refrescar reservas'}
         </button>
       </div>
 
-      <div className="keltic-table-wrap" style={{ background: 'rgba(15, 15, 18, 0.85)', border: '1px solid var(--border-hairline)', borderRadius: 4, padding: '1rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-          <strong style={{ fontSize: '0.9rem', color: '#eee' }}>SESIONES ACTIVAS EN TIEMPO REAL</strong>
-          <span className="keltic-badge badge-rage">{reservas.length} RESERVAS REGISTRADAS</span>
+      {error && <p role="alert" className="form-error">{error}</p>}
+
+      <div className="admin-reservations-panel">
+        <div className="admin-reservations-panel-heading">
+          <strong>Reservas registradas</strong>
+          <span>{reservas.length} {reservas.length === 1 ? 'reserva' : 'reservas'}</span>
         </div>
-        <table className="keltic-table">
+        <div className="admin-reservations-table-wrap"><table className="keltic-table">
           <thead>
             <tr>
               <th>Cliente & Contacto</th>
@@ -90,44 +96,46 @@ export default function AdminSesiones() {
             </tr>
           </thead>
           <tbody>
+            {!cargando && !error && reservas.length === 0 && (
+              <tr><td colSpan={6}>Aún no hay reservas registradas.</td></tr>
+            )}
             {reservas.map((r) => (
               <tr key={r.id}>
                 <td>
-                  <Link to={`/admin/usuarios/${r.idCliente}`} style={{ color: '#fff', fontWeight: 700, textDecoration: 'none' }}>
+                  <Link to={`/admin/usuarios/${r.idCliente}`}>
                     {r.nombreCliente}
                   </Link>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+                  <div className="admin-reservations-id">
                     #{r.id.slice(0, 8)}
                   </div>
                 </td>
                 <td>
                   <strong>{r.nombreSala}</strong>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--accent-volt)' }}>{r.nombrePaquete}</div>
+                  <div className="admin-reservations-package">{r.nombrePaquete}</div>
                 </td>
-                <td style={{ fontFamily: 'var(--font-mono)' }}>
+                <td className="admin-reservations-mono">
                   {new Date(r.fechaHoraInicio).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </td>
-                <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent-volt)', fontWeight: 700 }}>
+                <td className="admin-reservations-amount">
                   S/ {r.montoTotal.toFixed(2)}
                 </td>
                 <td>
-                  <span className="keltic-badge badge-volt">{r.estado}</span>
+                  <span className="admin-reservations-status">{r.estado}</span>
                 </td>
                 <td>
-                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                  <div className="admin-reservations-actions">
                     {r.estado === 'Pendiente' && (
                       <button
                         type="button"
-                        className="btn-keltic-primary"
-                        style={{ padding: '0.3rem 0.7rem', fontSize: '0.72rem' }}
-                        onClick={async () => {
+                        className="admin-reservations-action"
+                        onClick={() => void ejecutar(async () => {
+                          if (!currentUser || !token) return;
                           await procesarPago(
                             { idReserva: r.id, idMetodoPago: 3, exitoso: true },
                             currentUser,
                             token
                           );
-                          await cargar();
-                        }}
+                        })}
                       >
                         Cobrar Caja
                       </button>
@@ -135,12 +143,11 @@ export default function AdminSesiones() {
                     {r.estado === 'Confirmada' && (
                       <button
                         type="button"
-                        className="btn-keltic-primary"
-                        style={{ padding: '0.3rem 0.7rem', fontSize: '0.72rem' }}
-                        onClick={async () => {
+                        className="admin-reservations-action"
+                        onClick={() => void ejecutar(async () => {
+                          if (!currentUser || !token) return;
                           await cambiarEstadoReserva(r.id, 'EnProceso', currentUser, token);
-                          await cargar();
-                        }}
+                        })}
                       >
                         Iniciar Sala
                       </button>
@@ -148,17 +155,11 @@ export default function AdminSesiones() {
                     {r.estado === 'EnProceso' && (
                       <button
                         type="button"
-                        className="btn-keltic-primary"
-                        style={{
-                          padding: '0.3rem 0.7rem',
-                          fontSize: '0.72rem',
-                          background: 'var(--accent-volt)',
-                          color: '#000',
-                        }}
-                        onClick={async () => {
+                        className="admin-reservations-action"
+                        onClick={() => void ejecutar(async () => {
+                          if (!currentUser || !token) return;
                           await cambiarEstadoReserva(r.id, 'Completada', currentUser, token);
-                          await cargar();
-                        }}
+                        })}
                       >
                         Finalizar
                       </button>
@@ -168,8 +169,8 @@ export default function AdminSesiones() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       </div>
-    </div>
+    </section>
   );
 }

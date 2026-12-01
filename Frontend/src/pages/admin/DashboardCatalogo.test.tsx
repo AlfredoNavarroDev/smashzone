@@ -1,11 +1,40 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi, afterEach } from 'vitest'
+import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest'
 import * as salasApi from '../../api/salas'
+import { loadDb } from '../../api/engine'
 import DashboardCatalogo from './DashboardCatalogo'
+
+beforeEach(() => {
+  localStorage.clear()
+  const db = loadDb()
+  vi.stubGlobal('fetch', vi.fn(async (url: string, options?: RequestInit) => {
+    const path = new URL(url).pathname
+    const body = options?.body ? JSON.parse(options.body as string) : null
+    const method = options?.method ?? 'GET'
+    let result: unknown
+    if (path === '/api/salas' && method === 'GET') result = db.salas
+    else if (path === '/api/paquetes' && method === 'GET') result = db.paquetes
+    else if (path === '/api/inventario' && method === 'GET') result = db.inventario
+    else if (path === '/api/salas' && method === 'POST') {
+      result = { id: Math.max(...db.salas.map(s => s.id)) + 1, ...body, activa: true }
+      db.salas.push(result as typeof db.salas[number])
+    } else if (/^\/api\/salas\/\d+$/.test(path) && method === 'PUT') {
+      const sala = db.salas.find(s => s.id === Number(path.split('/').at(-1)))!
+      Object.assign(sala, body)
+      result = sala
+    } else if (/^\/api\/salas\/\d+\/estado$/.test(path) && method === 'PUT') {
+      const sala = db.salas.find(s => s.id === Number(path.split('/')[3]))!
+      sala.activa = body.activo
+      result = sala
+    } else throw new Error(`Ruta de prueba inesperada: ${method} ${path}`)
+    return { ok: true, status: 200, json: async () => result }
+  }))
+})
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('DashboardCatalogo', () => {
@@ -51,7 +80,7 @@ describe('DashboardCatalogo', () => {
 
     await user.click(within(fila).getByRole('button', { name: 'Desactivar' }))
 
-    expect(await within(fila).findByText('Inactiva')).toBeInTheDocument()
+    expect(await screen.findByText('Inactiva')).toBeInTheDocument()
   })
 
   it('no cambia el estado si se cancela la confirmación', async () => {

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { triggerShatterBurst } from './ShatterCanvas';
 
@@ -21,10 +21,12 @@ interface VortexParticle {
 }
 
 export const Preloader: React.FC<PreloaderProps> = ({ onComplete }) => {
-  const [progress, setProgress] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const centerHudRef = useRef<HTMLDivElement>(null);
+  const progressValueRef = useRef<HTMLSpanElement>(null);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -32,13 +34,22 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete }) => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
+    const canvasSize = () => {
+      const scale = Math.min(1, 1920 / window.innerWidth, 1080 / window.innerHeight);
+      return {
+        width: Math.round(window.innerWidth * scale),
+        height: Math.round(window.innerHeight * scale),
+      };
+    };
+    const initialSize = canvasSize();
+    let width = (canvas.width = initialSize.width);
+    let height = (canvas.height = initialSize.height);
 
     const handleResize = () => {
       if (!canvas) return;
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
+      const size = canvasSize();
+      width = canvas.width = size.width;
+      height = canvas.height = size.height;
     };
     window.addEventListener('resize', handleResize);
 
@@ -46,8 +57,8 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete }) => {
     const cy = () => height / 2;
     const maxRadius = () => Math.hypot(width, height) * 0.65;
 
-    // Crear partículas de demolición optimizadas (chispas, esquirlas y polvo)
-    const particleCount = 1000;
+    // Mantener la densidad visual sin saturar el lienzo en pantallas grandes.
+    const particleCount = Math.min(600, Math.max(320, Math.round((width * height) / 3000)));
     const particles: VortexParticle[] = [];
     const sparkColors = ['#FFF7D6', '#FFD166', '#FF6B00', '#FF2A2A', '#FFFFFF'];
 
@@ -87,6 +98,8 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete }) => {
     const animState = { val: 0, vortexIntensity: 0.55, coreGlow: 0.1 };
 
     const tl = gsap.timeline();
+    const exitTweens: gsap.core.Tween[] = [];
+    let lastProgress = -1;
 
     tl.to(animState, {
       val: 100,
@@ -95,22 +108,26 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete }) => {
       duration: 3.0,
       ease: 'power3.in', // Arranca lento/suspenso y acelera agresivamente hacia el final
       onUpdate: () => {
-        setProgress(Math.round(animState.val));
+        const nextProgress = Math.round(animState.val);
+        if (nextProgress !== lastProgress && progressValueRef.current) {
+          progressValueRef.current.textContent = String(nextProgress).padStart(3, '0');
+          lastProgress = nextProgress;
+        }
       },
       onComplete: () => {
         // Fase de Implosión: colapso centrípeto de milisegundos hacia el centro
         isImploding = true;
 
         if (centerHudRef.current) {
-          gsap.to(centerHudRef.current, {
+          exitTweens.push(gsap.to(centerHudRef.current, {
             scale: 0.08,
             opacity: 0,
             duration: 0.32,
             ease: 'expo.in',
-          });
+          }));
         }
 
-        gsap.to(containerRef.current, {
+        exitTweens.push(gsap.to(containerRef.current, {
           opacity: 0,
           scale: 1.12,
           duration: 0.45,
@@ -118,19 +135,27 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete }) => {
           ease: 'power3.inOut',
           onStart: () => {
             // Disparar chispazo de choque en el centro exacto
-            triggerShatterBurst(width / 2, height / 2);
+            triggerShatterBurst(window.innerWidth / 2, window.innerHeight / 2);
           },
           onComplete: () => {
-            onComplete();
+            onCompleteRef.current();
           },
-        });
+        }));
       },
     });
 
     let rafId = 0;
+    let lastDrawAt = 0;
 
-    const render = () => {
+    const render = (now: number) => {
+      if (lastDrawAt && now - lastDrawAt < 1000 / 30) {
+        rafId = requestAnimationFrame(render);
+        return;
+      }
+      const frameScale = lastDrawAt ? Math.min(2.5, (now - lastDrawAt) / (1000 / 60)) : 1;
+      lastDrawAt = now;
       // Fondo con ligero rastro de desvanecimiento para estela de velocidad (Motion Blur)
+      ctx.globalAlpha = 1;
       ctx.fillStyle = 'rgba(7, 7, 9, 0.30)';
       ctx.fillRect(0, 0, width, height);
 
@@ -164,16 +189,16 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete }) => {
 
         if (isImploding) {
           // Implosión final hacia el punto (0, 0)
-          p.r -= p.r * 0.24 + 10;
-          p.angle += 0.28;
+          p.r -= (p.r * 0.24 + 10) * frameScale;
+          p.angle += 0.28 * frameScale;
         } else {
           // Velocidad angular que aumenta conforme se acerca al centro (vórtice real)
           const tangentialBoost = (160 / Math.max(16, p.r)) * 0.016 * intensity;
-          p.angle += p.angularSpeed + tangentialBoost;
+          p.angle += (p.angularSpeed + tangentialBoost) * frameScale;
 
           // Succión centrípeta hacia el núcleo
           const pull = (p.radialSpeed + (130 / Math.max(18, p.r)) * 0.75) * intensity;
-          p.r -= pull;
+          p.r -= pull * frameScale;
 
           // Re-generar partículas absorbidas en el perímetro exterior
           if (p.r < 12) {
@@ -184,7 +209,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete }) => {
 
         const px = centerX + Math.cos(p.angle) * p.r;
         const py = centerY + Math.sin(p.angle) * p.r;
-        p.spin += p.spinSpeed;
+        p.spin += p.spinSpeed * frameScale;
 
         if (p.type === 'spark') {
           // Chispa con cola direccional estirada
@@ -231,6 +256,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete }) => {
         }
       }
 
+      ctx.globalAlpha = 1;
       rafId = requestAnimationFrame(render);
     };
 
@@ -240,17 +266,9 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete }) => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', handleResize);
       tl.kill();
+      exitTweens.forEach((tween) => tween.kill());
     };
-  }, [onComplete]);
-
-  const statusText =
-    progress < 30
-      ? 'CONCENTRANDO CAMPO CINÉTICO DE DEMOLICIÓN...'
-      : progress < 65
-        ? 'ABSORBIENDO PRESIÓN ACÚSTICA DE IMPACTO...'
-        : progress < 95
-          ? 'SELLANDO BÓVEDA // CARGANDO ARSENAL PESADO...'
-          : 'DESCARGA INMINENTE // INICIAR DEMOLICIÓN';
+  }, []);
 
   return (
     <div ref={containerRef} className="keltic-preloader" style={{ padding: 0, overflow: 'hidden' }}>
@@ -266,24 +284,7 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete }) => {
         }}
       />
 
-      {/* 2. HUD DE TELEMETRÍA SUPERIOR */}
-      <div
-        className="preloader-top-bar"
-        style={{
-          position: 'relative',
-          zIndex: 10,
-          padding: '2rem 3rem',
-          pointerEvents: 'none',
-        }}
-      >
-        <span>SMASHZONE // VÓRTICE DE DEMOLICIÓN</span>
-        <span style={{ color: 'var(--accent-volt)' }}>
-          PRESIÓN ACÚSTICA: {(progress * 1.25).toFixed(0)} dB
-        </span>
-        <span>LIMA, PERÚ</span>
-      </div>
-
-      {/* 3. OJO CENTRAL DEL VÓRTICE: NÚCLEO DE CARGA Y TELEMETRÍA */}
+      {/* Porcentaje central de carga */}
       <div
         ref={centerHudRef}
         style={{
@@ -298,10 +299,6 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete }) => {
           width: '90%',
         }}
       >
-        <div className="preloader-tag" style={{ textShadow: '0 0 16px rgba(255, 42, 42, 0.8)' }}>
-          // VÓRTICE DE COMPRESIÓN DE ADRENALINA
-        </div>
-
         <div
           className="preloader-counter"
           style={{
@@ -309,36 +306,9 @@ export const Preloader: React.FC<PreloaderProps> = ({ onComplete }) => {
             filter: 'drop-shadow(0 0 18px rgba(255, 230, 180, 0.4))',
           }}
         >
-          {String(progress).padStart(3, '0')}
+          <span ref={progressValueRef}>000</span>
           <span className="preloader-pct">%</span>
         </div>
-
-        <div
-          className="preloader-status"
-          style={{
-            marginTop: '0.8rem',
-            color: 'var(--text-primary)',
-            textShadow: '0 0 10px rgba(0, 0, 0, 0.9)',
-          }}
-        >
-          {statusText}
-        </div>
-      </div>
-
-      {/* 4. HUD INFERIOR */}
-      <div
-        className="preloader-bottom-bar"
-        style={{
-          position: 'relative',
-          zIndex: 10,
-          padding: '2rem 3rem',
-          pointerEvents: 'none',
-        }}
-      >
-        <span>EQUIPO DE PROTECCIÓN INTEGRAL INCLUIDO</span>
-        <span style={{ color: 'var(--accent-rage)' }}>
-          ● BÓVEDAS ACÚSTICAS ACTIVAS
-        </span>
       </div>
     </div>
   );

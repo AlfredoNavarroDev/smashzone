@@ -18,11 +18,10 @@ describe('login', () => {
     expect(localStorage.getItem('smashzone.token')).toBeNull()
   })
 
-  it('usa el modo demo solo cuando el backend no responde', async () => {
+  it('falla si el backend no responde, sin crear una sesión demo', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
 
-    const res = await login('cliente@correo.com', 'cualquiera')
-
-    expect(res.usuario.rol).toBe('Cliente')
+    await expect(login('cliente@correo.com', 'cualquiera')).rejects.toThrow()
+    expect(localStorage.getItem('smashzone.token')).toBeNull()
   })
 })

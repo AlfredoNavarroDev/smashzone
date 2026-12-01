@@ -87,8 +87,9 @@ app.UseMiddleware<ExcepcionesMiddleware>();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
-    await AdminSeeder.SeedAsync(app.Services, app.Configuration);
 }
+
+await AdminSeeder.SeedAsync(app.Services, app.Configuration);
 
 app.UseHttpsRedirection();
 app.UseCors();

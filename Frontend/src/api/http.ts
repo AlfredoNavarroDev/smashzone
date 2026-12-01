@@ -1,12 +1,8 @@
-// Origen del backend SIN el sufijo /api (se tolera que venga con él).
-export const API_ORIGIN: string = (import.meta.env.VITE_API_URL || 'http://localhost:5021')
+// Acepta tanto el origen como una URL terminada en /api.
+export const API_ORIGIN = (import.meta.env.VITE_API_URL || 'http://localhost:5021')
   .replace(/\/+$/, '')
-  .replace(/\/api$/, '')
-const BASE_URL = API_ORIGIN
+  .replace(/\/api$/i, '')
 const TOKEN_KEY = 'smashzone.token'
-
-/** Modo demo con datos simulados. En producción se apaga con VITE_SIMULACION=off. */
-export const simulacionActiva: boolean = import.meta.env.VITE_SIMULACION !== 'off'
 
 export class ApiError extends Error {
   status: number
@@ -14,11 +10,6 @@ export class ApiError extends Error {
     super(message)
     this.status = status
   }
-}
-
-/** Solo se cae a datos simulados si el backend no respondió (error de red), nunca ante un 4xx/5xx real. */
-export function puedeSimular(err: unknown): boolean {
-  return simulacionActiva && !(err instanceof ApiError)
 }
 
 export const tokenStorage = {
@@ -34,10 +25,15 @@ export function setUnauthorizedHandler(fn: UnauthorizedHandler | null) {
   onUnauthorized = fn
 }
 
+export function notifyUnauthorized() {
+  onUnauthorized?.()
+}
+
 async function leerError(res: Response): Promise<string> {
   try {
     const body = await res.json()
     if (body?.errors) return Object.values<string[]>(body.errors).flat().join(' ')
+    if (body?.detail) return body.detail as string
     if (body?.title) return body.title as string
   } catch {
     /* cuerpo vacío o no JSON */
@@ -51,10 +47,10 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   const token = tokenStorage.get()
   if (token) headers.set('Authorization', `Bearer ${token}`)
 
-  const res = await fetch(`${BASE_URL}${path}`, { ...init, headers })
+  const res = await fetch(`${API_ORIGIN}${path}`, { ...init, headers })
 
   // 401 con sesión activa = token vencido o cuenta deshabilitada. En /auth/login es un error normal.
-  if (res.status === 401 && token && !path.startsWith('/api/auth/login')) onUnauthorized?.()
+  if (res.status === 401 && token && !path.startsWith('/api/auth/login')) notifyUnauthorized()
   if (!res.ok) throw new ApiError(res.status, await leerError(res))
   if (res.status === 204) return undefined as T
   return (await res.json()) as T

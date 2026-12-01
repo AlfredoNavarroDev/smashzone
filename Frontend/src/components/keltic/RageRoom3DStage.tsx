@@ -22,6 +22,7 @@ export const RageRoom3DStage: React.FC<RageRoom3DStageProps> = ({
   smashSignal,
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
+  const requestRenderRef = useRef<(() => void) | null>(null);
 
   const stateRef = useRef<{
     hammerGroup?: any;
@@ -61,6 +62,12 @@ export const RageRoom3DStage: React.FC<RageRoom3DStageProps> = ({
     let disposed = false;
     let rafId = 0;
     let rendererInstance: any = null;
+    let handleResize: (() => void) | undefined;
+    let handleVisibilityChange: (() => void) | undefined;
+    let handleScroll: (() => void) | undefined;
+    let observer: IntersectionObserver | undefined;
+    let isPageVisible = !document.hidden;
+    let isInViewport = true;
 
     async function initThree() {
       const container = mountRef.current;
@@ -82,13 +89,14 @@ export const RageRoom3DStage: React.FC<RageRoom3DStageProps> = ({
       const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
       camera.position.set(0, 0, 6.2);
 
+      const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
       const renderer = new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: !isCoarsePointer,
         alpha: true,
         powerPreference: 'high-performance',
       });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, isCoarsePointer ? 1 : 1.25));
       renderer.setSize(width, height);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.5;
       rendererInstance = renderer;
@@ -123,6 +131,7 @@ export const RageRoom3DStage: React.FC<RageRoom3DStageProps> = ({
         const normalizedHammer = normalizeAndCenter(THREE, gltf.scene, 3.55);
         hammerGroup.clear();
         hammerGroup.add(normalizedHammer);
+        requestRenderRef.current?.();
       });
 
       // ======================================================================
@@ -191,12 +200,22 @@ export const RageRoom3DStage: React.FC<RageRoom3DStageProps> = ({
       };
 
       const renderLoop = () => {
-        if (disposed) return;
+        rafId = 0;
+        if (disposed || !isPageVisible || !isInViewport) return;
         const st = stateRef.current;
         const p = Math.max(0, Math.min(1, st.scrollProgress));
 
+        let settling = false;
         if (hammerGroup && !st.isSwinging) {
           const targetPose = computeCinematicPose(p);
+          settling =
+            Math.abs(targetPose.x - hammerGroup.position.x) > 0.005 ||
+            Math.abs(targetPose.y - hammerGroup.position.y) > 0.005 ||
+            Math.abs(targetPose.z - hammerGroup.position.z) > 0.005 ||
+            Math.abs(targetPose.rx - hammerGroup.rotation.x) > 0.005 ||
+            Math.abs(targetPose.ry - hammerGroup.rotation.y) > 0.005 ||
+            Math.abs(targetPose.rz - hammerGroup.rotation.z) > 0.005 ||
+            Math.abs(targetPose.scale - hammerGroup.scale.x) > 0.005;
 
           // Respuesta elástica suave pero inmediata al scroll
           const followSpeed = 0.14;
@@ -222,17 +241,37 @@ export const RageRoom3DStage: React.FC<RageRoom3DStageProps> = ({
         }
 
         renderer.render(scene, camera);
-        rafId = requestAnimationFrame(renderLoop);
+        if (settling) requestRender();
       };
 
-      rafId = requestAnimationFrame(renderLoop);
+      const requestRender = () => {
+        if (!rafId && !disposed && isPageVisible && isInViewport) rafId = requestAnimationFrame(renderLoop);
+      };
+      requestRenderRef.current = requestRender;
+      const onVisibilityChange = () => {
+        isPageVisible = !document.hidden;
+        if (!isPageVisible && rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        else requestRender();
+      };
+      observer = new IntersectionObserver(([entry]) => {
+        isInViewport = entry.isIntersecting;
+        if (!isInViewport && rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        else requestRender();
+      });
+      observer.observe(container);
+      handleVisibilityChange = onVisibilityChange;
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      handleScroll = () => requestRender();
+      window.addEventListener('scroll', handleScroll, { passive: true });
+      requestRender();
 
-      const handleResize = () => {
+      handleResize = () => {
         const nw = window.innerWidth;
         const nh = window.innerHeight;
         camera.aspect = nw / nh;
         camera.updateProjectionMatrix();
         renderer.setSize(nw, nh);
+        requestRender();
       };
       window.addEventListener('resize', handleResize);
     }
@@ -241,8 +280,16 @@ export const RageRoom3DStage: React.FC<RageRoom3DStageProps> = ({
 
     return () => {
       disposed = true;
+      requestRenderRef.current = null;
       cancelAnimationFrame(rafId);
-      if (rendererInstance) rendererInstance.dispose();
+      if (handleVisibilityChange) document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (handleScroll) window.removeEventListener('scroll', handleScroll);
+      if (handleResize) window.removeEventListener('resize', handleResize);
+      observer?.disconnect();
+      if (rendererInstance) {
+        rendererInstance.dispose();
+        rendererInstance.domElement.remove();
+      }
     };
   }, []);
 
@@ -266,8 +313,10 @@ export const RageRoom3DStage: React.FC<RageRoom3DStageProps> = ({
     };
 
     const tl = gsap.timeline({
+      onUpdate: () => requestRenderRef.current?.(),
       onComplete: () => {
         stateRef.current.isSwinging = false;
+        requestRenderRef.current?.();
       },
     });
 
