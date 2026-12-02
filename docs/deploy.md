@@ -1,62 +1,94 @@
 # Despliegue
 
-**Estado: plataforma final aún no decidida por el equipo.** Esta sección se
-completa cuando se tome la decisión — actualizar este archivo con el
-nombre exacto de la plataforma, URLs y pasos reales en cuanto se elija.
+**Plataforma: Microsoft Azure** (planes gratuitos). Desplegado el 30/11/2026.
 
-## Opciones consideradas (según el spec funcional)
+| Pieza | Servicio Azure | Plan | URL / nombre |
+|---|---|---|---|
+| Frontend (React) | Static Web Apps | Free | https://wonderful-pebble-00939cc1e.3.azurestaticapps.net |
+| Backend (.NET 10) | App Service (Linux) | F1 Free | https://smashzone-api-5647.azurewebsites.net |
+| Base de datos | Azure SQL Database (serverless) | Oferta gratuita, `AutoPause` al agotar el límite | `smashzone-sql-32178` / `SmashZoneDB` (Brazil South) |
 
-- Azure App Service (+ Azure SQL) — opción usada como ejemplo en el spec
-  funcional, integración más directa con SQL Server.
-- Railway
-- Render
-- AWS
+Todo vive en el grupo de recursos `rg-smashzone`. Las contraseñas y secretos
+**no** están en el repo: viven solo en la configuración del App Service.
 
-## Lo que no depende de la plataforma elegida
+> **Plan gratuito:** el backend y la base se "duermen" si no se usan. La
+> primera petición después de un rato puede tardar 20–60 s (el backend
+> reintenta la conexión mientras la base despierta). Antes de una demo, abrir
+> `https://smashzone-api-5647.azurewebsites.net/api/salas` un par de minutos
+> antes.
 
-### Variables de entorno / configuración requeridas
+## Configuración del Backend (App Service → Variables de entorno)
 
-El Backend necesita estos valores en producción (vía variables de entorno
-o configuración del servicio de hosting, nunca hardcodeados en
-`appsettings.json`):
+`appsettings.json` no lleva secretos; en Azure se configuran así
+(`__` equivale a `:` en .NET):
 
-```json
-{
-  "ConnectionStrings": {
-    "DefaultConnection": "Server=...;Initial Catalog=SmashZoneDB;User ID=...;Password=...;"
-  },
-  "JwtSettings": {
-    "Secret": "...",
-    "Issuer": "https://<tu-api>.<dominio>",
-    "Audience": "https://<tu-frontend>.<dominio>",
-    "DurationInMinutes": 120
-  },
-  "SeedAdmin": {
-    "Email": "admin@tu-dominio.com",
-    "Password": "<contraseña inicial segura>"
-  }
-}
-```
+| Nombre | Valor |
+|---|---|
+| Cadena de conexión `SmashZoneDB` (tipo SQLAzure) | `Server=tcp:<servidor>.database.windows.net,1433;Initial Catalog=SmashZoneDB;User ID=...;Password=...;Encrypt=True;Connection Timeout=90;` |
+| `JwtSettings__Secret` | Cadena aleatoria de 32+ caracteres |
+| `SeedAdmin__Email` / `SeedAdmin__Password` | Cuenta administradora inicial (la crea `AdminSeeder` al arrancar) |
+| `Cors__Origins__0` | URL del frontend (Static Web Apps) |
+| `Cors__Origins__1` | `http://localhost:5173` |
+| `CulqiSettings__SecretKey` | Llave secreta de prueba de Culqi (`sk_test_...`) |
+| `ASPNETCORE_ENVIRONMENT` | `Production` |
+
+## Configuración del Frontend (variables de build de Vite)
+
+| Variable | Valor en producción |
+|---|---|
+| `VITE_API_URL` | `https://smashzone-api-5647.azurewebsites.net` (con o sin `/api`) |
+| `VITE_ENABLE_MOCK` | Sin definir o `false`: siempre usa el backend real |
+| `VITE_CULQI_PUBLIC_KEY` | Llave pública de prueba de Culqi (`pk_test_...`), en `Frontend/.env.production.local` |
+
+`Frontend/public/staticwebapp.config.json` hace que rutas como `/login` o
+`/admin` funcionen al recargar la página.
+
+## Base de datos
 
 `Database/script.sql` es solo para una base nueva: **elimina y recrea**
 `SmashZoneDB`. Carga roles, estados, métodos de pago y catálogo, sin usuarios,
-reservas ni pagos de muestra. Configurar `SeedAdmin` mediante variables de
-entorno para crear la cuenta administradora inicial al arrancar la API.
-No ejecutar ese script sobre una base con datos que se deban conservar.
+reservas ni pagos de muestra. No ejecutarlo sobre una base con datos que se
+deban conservar.
 
-### Frontend
+En Azure SQL **no** se ejecutan sus primeras líneas (`USE master`,
+`DROP/CREATE DATABASE`): la base ya existe y `CREATE DATABASE` crearía una
+base de pago. Se ejecuta desde la línea siguiente a `USE SmashZoneDB; GO`:
 
-`npm run build` genera el bundle estático (`Frontend/dist/`) listo para
-servir desde cualquier hosting estático o CDN. La URL del Backend se
-configura vía variable de entorno de Vite (`VITE_API_URL`), nunca
-hardcodeada en el código.
+```powershell
+sqlcmd -S tcp:<servidor>.database.windows.net,1433 -d SmashZoneDB -U <usuario> -P <password> -C -f 65001 -i script-sin-cabecera.sql
+```
 
-## Checklist antes de desplegar
+`-f 65001` es necesario para que los acentos se guarden bien.
 
-- [ ] Elegir plataforma final (actualizar este documento).
-- [ ] Esquema y catálogos inicializados en una base nueva con `Database/script.sql`.
-- [ ] `SeedAdmin:Email` y `SeedAdmin:Password` configurados en el Backend.
-- [ ] `JwtSettings.Secret` real generado (no el de ejemplo del spec).
-- [ ] CORS configurado en el Backend para permitir el dominio del Frontend.
-- [ ] Variable `VITE_API_URL` del Frontend apuntando a la URL real del
-      Backend desplegado.
+## Cómo volver a publicar
+
+**Backend** (desde la raíz del repo):
+
+```powershell
+dotnet publish Backend/Backend/Backend.csproj -c Release -o publish-api
+cd publish-api; tar.exe -a -c -f ../publish-api.zip *; cd ..
+az webapp deploy -g rg-smashzone -n smashzone-api-5647 --src-path publish-api.zip --type zip
+```
+
+Usar `tar` y no `Compress-Archive`: en Windows PowerShell 5.1 el zip queda
+con rutas `\` que el App Service Linux rechaza.
+
+**Frontend:**
+
+```powershell
+cd Frontend
+$env:VITE_API_URL = "https://smashzone-api-5647.azurewebsites.net"
+npm run build
+$env:SWA_CLI_DEPLOYMENT_TOKEN = az staticwebapp secrets list -n smashzone-web -g rg-smashzone --query "properties.apiKey" -o tsv
+npx @azure/static-web-apps-cli deploy ./dist --env production
+```
+
+## Checklist
+
+- [x] Plataforma elegida: Azure.
+- [x] Esquema y catálogos inicializados en Azure SQL.
+- [x] `SeedAdmin__Email` y `SeedAdmin__Password` configurados en el Backend.
+- [x] `JwtSettings__Secret` real generado.
+- [x] CORS configurado para el dominio del frontend.
+- [x] `VITE_API_URL` apuntando al backend desplegado.
+- [x] Llaves de prueba de Culqi (`sk_test_` en backend, `pk_test_` en frontend).

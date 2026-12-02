@@ -14,8 +14,11 @@ using Microsoft.IdentityModel.Tokens;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers(o => o.Filters.Add<FluentValidationFilter>());
+// Reintentos: Azure SQL serverless se pausa sin uso y la primera conexión al despertar falla.
 builder.Services.AddDbContext<SmashZoneDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("SmashZoneDB")));
+    options.UseSqlServer(
+        builder.Configuration.GetConnectionString("SmashZoneDB"),
+        sql => sql.EnableRetryOnFailure(maxRetryCount: 6, maxRetryDelay: TimeSpan.FromSeconds(10), errorNumbersToAdd: null)));
 builder.Services.AddOpenApi();
 
 // --- Auth (JWT). Los valores se leen de forma diferida vía IOptions. ---

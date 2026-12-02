@@ -1,0 +1,6 @@
+{
+  "navigationFallback": {
+    "rewrite": "/index.html",
+    "exclude": ["/images/*", "/models/*", "/assets/*", "/*.{svg,png,jpg,jpeg,gif,webp,ico,glb,gltf,css,js,json}"]
+  }
+}
