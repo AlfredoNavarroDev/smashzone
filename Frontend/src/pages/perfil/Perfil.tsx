@@ -5,6 +5,7 @@ import ShardIconLink from '../../components/ui/ShardIconLink'
 import * as authApi from '../../api/auth'
 import { useAuth } from '../../context/useAuth'
 import CRTWarp from '../../components/ui/CRTWarp'
+import { validarPasswordSegura } from '../../utils/passwordRules'
 import './Perfil.css'
 
 function PerfilSurface({ avatar, mobile = false }: { avatar: 'admin' | 'client'; mobile?: boolean }) {
@@ -91,8 +92,13 @@ export default function Perfil({ embedded = false, onClose }: { embedded?: boole
 
   async function cambiarPwd(e: FormEvent) {
     e.preventDefault()
-    setGuardando(true)
     setMensaje(null)
+    const errorPassword = validarPasswordSegura(pwd.nueva)
+    if (errorPassword) {
+      setMensaje({ ok: false, texto: errorPassword })
+      return
+    }
+    setGuardando(true)
     try {
       await authApi.cambiarPassword(pwd.actual, pwd.nueva)
       setPwd({ actual: '', nueva: '' })
@@ -170,7 +176,7 @@ export default function Perfil({ embedded = false, onClose }: { embedded?: boole
           </form>}
 
           {vista === 'clave' && <form className="perfil-form" onSubmit={cambiarPwd}>
-            <p className="perfil-form-hint">Usa una contraseña nueva de al menos 8 caracteres.</p>
+            <p className="perfil-form-hint">Usa una contraseña nueva de al menos 8 caracteres, con mayúscula, minúscula y número.</p>
             <div className="perfil-fields perfil-fields-password">
               <label>Contraseña actual<input type="password" value={pwd.actual} onChange={(e) => setPwd({ ...pwd, actual: e.target.value })} required autoComplete="current-password" /></label>
               <label>Contraseña nueva<input type="password" value={pwd.nueva} onChange={(e) => setPwd({ ...pwd, nueva: e.target.value })} required minLength={8} autoComplete="new-password" /></label>

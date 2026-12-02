@@ -4,7 +4,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { AuthContext, type AuthContextValue } from '../../context/authContext'
 import type { Usuario } from '../../api/types'
+import * as authApi from '../../api/auth'
 import Perfil from './Perfil'
+
+vi.mock('../../api/auth')
 
 
 const cliente: Usuario = {
@@ -42,6 +45,21 @@ describe('Perfil - cerrar sesión', () => {
     await user.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
 
     expect(logout).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Perfil - cambiar contraseña', () => {
+  it('rechaza una contraseña nueva sin mayúscula antes de llamar a la API', async () => {
+    const user = userEvent.setup()
+    renderPerfil()
+
+    await user.click(screen.getByRole('button', { name: /Contraseña/ }))
+    await user.type(screen.getByLabelText('Contraseña actual'), 'actual123')
+    await user.type(screen.getByLabelText('Contraseña nueva'), 'nuevaclave1')
+    await user.click(screen.getByRole('button', { name: 'Actualizar contraseña' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('La contraseña debe incluir una mayúscula.')
+    expect(authApi.cambiarPassword).not.toHaveBeenCalled()
   })
 })
 

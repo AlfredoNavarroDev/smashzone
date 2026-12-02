@@ -4,6 +4,7 @@ import * as authApi from '../../api/auth'
 import { useAuth } from '../../context/useAuth'
 import HammerTear from '../../components/ui/HammerTear'
 import type { PurchaseReturnState } from '../client/purchaseDraft'
+import { validarPasswordSegura } from '../../utils/passwordRules'
 import './Login.css'
 
 type AuthMode = 'login' | 'register'
@@ -36,9 +37,16 @@ export default function Login({ initialMode = 'login' }: { initialMode?: AuthMod
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     setError('')
-    if (mode === 'register' && form.password !== form.confirmar) {
-      setError('Las contraseñas no coinciden.')
-      return
+    if (mode === 'register') {
+      const errorPassword = validarPasswordSegura(form.password)
+      if (errorPassword) {
+        setError(errorPassword)
+        return
+      }
+      if (form.password !== form.confirmar) {
+        setError('Las contraseñas no coinciden.')
+        return
+      }
     }
     setCargando(true)
     try {
