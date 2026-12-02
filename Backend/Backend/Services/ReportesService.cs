@@ -12,6 +12,11 @@ public interface IReportesService
     Task<List<HoraPicoDTO>> HorasPicoAsync(DateTime? desde, DateTime? hasta);
 }
 
+/// <summary>
+/// Reportes agregados de solo lectura para el dashboard de Admin. <c>desde</c>/<c>hasta</c>
+/// son inclusivos por día completo: <see cref="FinDeRango"/> convierte <c>hasta</c> en un
+/// límite exclusivo al día siguiente para no perder los registros del propio día "hasta".
+/// </summary>
 public class ReportesService(SmashZoneDbContext db) : IReportesService
 {
     public async Task<List<IngresoMesDTO>> IngresosPorMesAsync(DateTime? desde, DateTime? hasta)
@@ -53,6 +58,8 @@ public class ReportesService(SmashZoneDbContext db) : IReportesService
         return grupos.OrderByDescending(g => g.TotalReservas).ToList();
     }
 
+    // Excluye Canceladas: una reserva cancelada no refleja demanda real de un paquete
+    // ni ocupación real de una franja horaria.
     private IQueryable<Reserva> ReservasNoCanceladas(DateTime? desde, DateTime? hasta)
     {
         var q = db.Reservas.AsNoTracking().Where(r => r.IdEstadoNavigation.Nombre != ReservaService.EstadoCancelada);

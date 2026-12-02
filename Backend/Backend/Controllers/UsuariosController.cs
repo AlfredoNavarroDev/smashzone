@@ -6,6 +6,10 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Backend.Controllers;
 
+/// <summary>
+/// Autoservicio de perfil: todas las operaciones actúan sobre el usuario autenticado
+/// (<c>User.GetUserId()</c>), nunca sobre un id arbitrario recibido por parámetro.
+/// </summary>
 [ApiController]
 [Authorize]
 [Route("api/usuarios")]

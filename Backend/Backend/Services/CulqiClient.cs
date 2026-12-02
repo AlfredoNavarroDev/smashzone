@@ -8,9 +8,18 @@ public record ResultadoCargoCulqi(bool Exitoso, string? ReferenciaCargo, string?
 
 public interface ICulqiClient
 {
+    /// <summary>
+    /// Crea un cargo contra la pasarela Culqi. No lanza por rechazo de tarjeta (lo
+    /// reporta vía <see cref="ResultadoCargoCulqi.Exitoso"/> = false); solo lanza si
+    /// la pasarela responde con un error que no es un rechazo de tarjeta (ver implementación).
+    /// </summary>
     Task<ResultadoCargoCulqi> CrearCargoAsync(string token, int montoCentimos, string email);
 }
 
+/// <summary>
+/// Cliente HTTP configurado en Program.cs con BaseAddress y Bearer token de Culqi
+/// (<see cref="Configuration.CulqiSettings"/>).
+/// </summary>
 public class CulqiClient(HttpClient http) : ICulqiClient
 {
     public async Task<ResultadoCargoCulqi> CrearCargoAsync(string token, int montoCentimos, string email)

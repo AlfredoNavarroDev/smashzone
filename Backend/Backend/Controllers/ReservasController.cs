@@ -6,6 +6,10 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Backend.Controllers;
 
+/// <summary>
+/// CRUD de reservas. Un cliente solo ve y opera sobre sus propias reservas; Staff/Admin
+/// ven y gestionan todas (ver <see cref="EsStaffOAdmin"/>, pasado a cada llamada al servicio).
+/// </summary>
 [ApiController]
 [Authorize]
 [Route("api/reservas")]
@@ -32,6 +36,8 @@ public class ReservasController(IReservaService reservas) : ControllerBase
     public async Task<ActionResult<ReservaDetalleDTO>> CambiarEstado(Guid id, CambiarEstadoReservaDTO dto) =>
         await reservas.CambiarEstadoAsync(id, dto.NuevoEstado, User.GetUserId(), EsStaffOAdmin);
 
+    // [Authorize] aquí es más restrictivo que el de la clase: el historial de cambios
+    // de estado no es visible para el cliente, solo para Staff/Admin.
     [HttpGet("{id:guid}/historial")]
     [Authorize(Roles = "Admin,Staff")]
     public async Task<ActionResult<List<HistorialEstadoDTO>>> Historial(Guid id) => await reservas.HistorialAsync(id);

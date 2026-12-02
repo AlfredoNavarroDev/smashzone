@@ -7,6 +7,13 @@ namespace Backend.Services;
 
 public interface IPagoService
 {
+    /// <summary>
+    /// Registra el pago de una reserva Pendiente y, si es exitoso, la confirma
+    /// (ver <see cref="IReservaService.AplicarConfirmacionPorPagoAsync"/>). Por tarjeta
+    /// delega el cargo a Culqi; manual (efectivo/transferencia) solo lo puede registrar
+    /// Staff/Admin. Un intento fallido también se persiste (<c>Exitoso = false</c>) para
+    /// dejar rastro del rechazo.
+    /// </summary>
     Task<VoucherDTO> CrearAsync(CrearPagoDTO dto, Guid actorId, bool actorEsStaffOAdmin);
 }
 

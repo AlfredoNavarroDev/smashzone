@@ -10,7 +10,19 @@ public interface IAdminUsuarioService
 {
     Task<PaginadoDTO<AdminUsuarioDTO>> ListarAsync(FiltroUsuariosDTO filtro);
     Task<AdminUsuarioDTO> ObtenerAsync(Guid id);
+
+    /// <summary>
+    /// Cambia el rol de un usuario. <paramref name="actorId"/> es el Admin que ejecuta la
+    /// acción: si el usuario objetivo es Admin y se le quita ese rol, protege contra que
+    /// se degrade a sí mismo y contra dejar la plataforma sin ningún Admin activo.
+    /// </summary>
     Task<AdminUsuarioDTO> CambiarRolAsync(Guid id, int idRol, Guid actorId);
+
+    /// <summary>
+    /// Habilita o deshabilita un usuario. Mismo contrato de protección que
+    /// <see cref="CambiarRolAsync"/>: un Admin no puede deshabilitarse a sí mismo ni
+    /// dejar la plataforma sin ningún Admin activo.
+    /// </summary>
     Task<AdminUsuarioDTO> CambiarEstadoAsync(Guid id, bool activo, Guid actorId);
     Task<UsuariosResumenDTO> ResumenAsync();
     Task<List<RolDTO>> ListarRolesAsync();
@@ -115,6 +127,8 @@ public class AdminUsuarioService(SmashZoneDbContext db, IMapper mapper, TimeProv
         var desdeFecha = desde.ToDateTime(TimeOnly.MinValue);
         var fechas = await q.Where(u => u.FechaRegistro >= desdeFecha).Select(u => u.FechaRegistro!.Value).ToListAsync();
         var conteo = fechas.GroupBy(DateOnly.FromDateTime).ToDictionary(g => g.Key, g => g.Count());
+        // Se generan los 30 días del rango explícitamente (Enumerable.Range) en vez de solo
+        // agrupar: así el gráfico incluye días sin registros como 0 en lugar de omitirlos.
         var porDia = Enumerable.Range(0, 30)
             .Select(i => desde.AddDays(i))
             .Select(d => new RegistroDiaDTO { Fecha = d, Cantidad = conteo.GetValueOrDefault(d) })

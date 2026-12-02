@@ -22,6 +22,8 @@ public class ReservaProfile : Profile
             .ForMember(d => d.ItemExtra, o => o.MapFrom(s => s.IdItemExtraNavigation.Nombre))
             .ForMember(d => d.Subtotal, o => o.MapFrom(s => s.Cantidad * s.PrecioUnitarioHistorico));
 
+        // EstadoAnterior y UsuarioCambio quedan null en el registro de historial que se crea
+        // al crear la reserva (no hay estado previo ni usuario: lo generó el sistema).
         CreateMap<HistorialEstadosReserva, HistorialEstadoDTO>()
             .ForMember(d => d.EstadoAnterior, o => o.MapFrom(s => s.IdEstadoAnteriorNavigation != null ? s.IdEstadoAnteriorNavigation.Nombre : null))
             .ForMember(d => d.EstadoNuevo, o => o.MapFrom(s => s.IdEstadoNuevoNavigation.Nombre))

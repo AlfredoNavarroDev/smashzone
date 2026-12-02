@@ -23,6 +23,8 @@ public class CambiarEstadoReservaValidator : AbstractValidator<CambiarEstadoRese
 {
     public CambiarEstadoReservaValidator()
     {
+        // "Confirmada" no es un valor permitido aquí a propósito: ReservaService solo
+        // confirma una reserva como efecto de un pago exitoso, nunca por esta ruta.
         RuleFor(x => x.NuevoEstado).NotEmpty()
             .Must(e => e is "Cancelada" or "EnProceso" or "Completada")
             .WithMessage("NuevoEstado debe ser 'Cancelada', 'EnProceso' o 'Completada'.");

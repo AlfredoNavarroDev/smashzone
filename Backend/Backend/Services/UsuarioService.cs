@@ -13,6 +13,10 @@ public interface IUsuarioService
     Task CambiarPasswordAsync(Guid id, CambiarPasswordDTO dto);
 }
 
+/// <summary>
+/// Autoservicio de perfil (datos propios y cambio de contraseña). No expone edición
+/// de rol/estado: eso es exclusivo de <see cref="IAdminUsuarioService"/>.
+/// </summary>
 public class UsuarioService(SmashZoneDbContext db, IMapper mapper) : IUsuarioService
 {
     private async Task<Usuario> Cargar(Guid id) =>
@@ -36,7 +40,7 @@ public class UsuarioService(SmashZoneDbContext db, IMapper mapper) : IUsuarioSer
         var u = await Cargar(id);
         bool ok;
         try { ok = BCrypt.Net.BCrypt.Verify(dto.PasswordActual, u.PasswordHash); }
-        catch (Exception) { ok = false; }
+        catch (Exception) { ok = false; } // hash con formato inválido (ej. datos semilla de ejemplo)
         if (!ok) throw new ReglaNegocioException("La contraseña actual es incorrecta.");
 
         u.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.PasswordNueva);

@@ -5,11 +5,17 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Backend.Controllers;
 
+/// <summary>
+/// Catálogo de ítems extra (inventario de Bloque 3). Lectura pública para que el
+/// frontend pueda mostrar el catálogo sin login; las mutaciones exigen rol Admin.
+/// </summary>
 [ApiController]
 [Authorize(Roles = "Admin")]
 [Route("api/inventario")]
 public class InventarioController(IInventarioService inventario) : ControllerBase
 {
+    // AllowAnonymous override del [Authorize(Roles = "Admin")] de la clase: listar/ver
+    // el catálogo es información pública, solo crear/editar/activar requiere Admin.
     [HttpGet, AllowAnonymous]
     public async Task<ActionResult<List<ItemExtraDTO>>> Listar([FromQuery] string? categoria, [FromQuery] bool? activo) =>
         await inventario.ListarAsync(categoria, activo);

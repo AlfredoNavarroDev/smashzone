@@ -16,6 +16,7 @@ public interface ISalaService
     Task<SalaDTO> CambiarEstadoAsync(int id, bool activa);
 }
 
+/// <summary>CRUD del catálogo de salas. El nombre es único (ver <see cref="ValidarNombreUnico"/>).</summary>
 public class SalaService(SmashZoneDbContext db, IMapper mapper) : ISalaService
 {
     public async Task<List<SalaDTO>> ListarAsync(bool? activa)

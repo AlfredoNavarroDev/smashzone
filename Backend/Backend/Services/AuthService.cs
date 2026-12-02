@@ -10,6 +10,11 @@ public interface IAuthService
 {
     Task<UsuarioDTO> RegistrarAsync(RegistroDTO dto);
     Task<LoginRespuestaDTO> LoginAsync(LoginDTO dto);
+
+    /// <summary>
+    /// Refresca <c>UltimaActividad</c> del usuario (lo invoca el frontend periódicamente
+    /// mientras hay sesión activa); es la base del cálculo de "usuarios en línea".
+    /// </summary>
     Task HeartbeatAsync(Guid usuarioId);
 }
 

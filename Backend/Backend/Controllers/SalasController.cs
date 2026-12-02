@@ -5,11 +5,17 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Backend.Controllers;
 
+/// <summary>
+/// Catálogo de salas. Lectura pública (para elegir sala al reservar sin login);
+/// crear, editar y cambiar estado exige rol Admin.
+/// </summary>
 [ApiController]
 [Authorize(Roles = "Admin")]
 [Route("api/salas")]
 public class SalasController(ISalaService salas) : ControllerBase
 {
+    // AllowAnonymous override del [Authorize] de la clase: ver las salas disponibles
+    // es información pública.
     [HttpGet, AllowAnonymous]
     public async Task<ActionResult<List<SalaDTO>>> Listar([FromQuery] bool? activa) => await salas.ListarAsync(activa);
 

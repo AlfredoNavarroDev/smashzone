@@ -5,6 +5,10 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Backend.Controllers;
 
+/// <summary>
+/// Reportes agregados para el dashboard de Admin (ingresos, demanda de paquetes, horas pico).
+/// <c>desde</c>/<c>hasta</c> son opcionales; si se omiten, el servicio no acota el rango.
+/// </summary>
 [ApiController]
 [Authorize(Roles = "Admin")]
 [Route("api/reportes")]

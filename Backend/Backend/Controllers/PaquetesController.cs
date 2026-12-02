@@ -5,11 +5,17 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Backend.Controllers;
 
+/// <summary>
+/// Catálogo de paquetes de reserva. Lectura pública (landing/reserva sin login);
+/// crear, editar y cambiar estado exige rol Admin.
+/// </summary>
 [ApiController]
 [Authorize(Roles = "Admin")]
 [Route("api/paquetes")]
 public class PaquetesController(IPaqueteService paquetes) : ControllerBase
 {
+    // AllowAnonymous override del [Authorize] de la clase: el catálogo de paquetes
+    // debe verse antes de iniciar sesión para que el cliente elija qué reservar.
     [HttpGet, AllowAnonymous]
     public async Task<ActionResult<List<PaqueteDTO>>> Listar([FromQuery] bool? activo) => await paquetes.ListarAsync(activo);
 

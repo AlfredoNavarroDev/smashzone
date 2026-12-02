@@ -16,6 +16,7 @@ public interface IPaqueteService
     Task<PaqueteDTO> CambiarEstadoAsync(int id, bool activo);
 }
 
+/// <summary>CRUD del catálogo de paquetes. El nombre es único (ver <see cref="ValidarNombreUnico"/>).</summary>
 public class PaqueteService(SmashZoneDbContext db, IMapper mapper) : IPaqueteService
 {
     public async Task<List<PaqueteDTO>> ListarAsync(bool? activo)

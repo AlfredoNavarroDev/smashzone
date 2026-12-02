@@ -8,9 +8,21 @@ namespace Backend.Services;
 
 public interface IReservaService
 {
+    /// <summary>
+    /// Crea una reserva en estado Pendiente. Valida sala/paquete activos, fecha futura,
+    /// capacidad de sala y de paquete, y que no haya solapamiento de horario en la misma
+    /// sala con otra reserva no cancelada. Descuenta stock de cada extra solicitado.
+    /// </summary>
     Task<ReservaDetalleDTO> CrearAsync(CrearReservaDTO dto, Guid actorId, bool actorEsStaffOAdmin);
     Task<ReservaDetalleDTO> ObtenerAsync(Guid id, Guid actorId, bool actorEsStaffOAdmin);
     Task<List<ReservaDetalleDTO>> ListarAsync(Guid actorId, bool actorEsStaffOAdmin, string? estado);
+
+    /// <summary>
+    /// Transiciona el estado de una reserva según la matriz de transiciones válidas
+    /// (Pendiente/Confirmada -> Cancelada, Confirmada -> EnProceso, EnProceso -> Completada).
+    /// "Confirmada" no es un destino válido aquí: solo se llega a ella vía pago exitoso
+    /// (<see cref="AplicarConfirmacionPorPagoAsync"/>). Cancelar repone el stock de los extras.
+    /// </summary>
     Task<ReservaDetalleDTO> CambiarEstadoAsync(Guid id, string nuevoEstado, Guid actorId, bool actorEsStaffOAdmin);
     Task<List<HistorialEstadoDTO>> HistorialAsync(Guid id);
 
