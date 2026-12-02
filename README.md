@@ -29,11 +29,11 @@ Proyecto/
 │   ├── api-contracts.md
 │   ├── git-workflow.md
 │   ├── deploy.md
-│   └── modulos/
-│       ├── bloque-1-auth.md
-│       ├── bloque-2-catalogo.md
-│       ├── bloque-3-core-transaccional.md
-│       └── bloque-4-reportes.md
+│   ├── modulos/       → visión por bloque (1 Auth, 2 Catálogo, 3 Core, 4 Reportes)
+│   ├── backend/        → doc por módulo del backend (generada con /document)
+│   │   └── <modulo>/  → README, flujo, validación, tests, dudas-recurrentes, notas
+│   └── frontend/       → doc por página/ruta del frontend (generada con /document)
+│       └── <pagina>/  → mismo esquema que backend/
 ├── AGENTS.md          → reglas para asistentes de IA (fuente única de verdad)
 ├── CLAUDE.md          → extras específicos para Claude Code
 └── README.md          → este archivo
