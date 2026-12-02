@@ -19,4 +19,8 @@ public class VoucherDTO
     public string? TransaccionRef { get; set; }
     public DateTime FechaPago { get; set; }
     public string EstadoReserva { get; set; } = "";
+    public string Sala { get; set; } = "";
+    public string Paquete { get; set; } = "";
+    public DateTime FechaHoraInicio { get; set; }
+    public DateTime FechaHoraFin { get; set; }
 }

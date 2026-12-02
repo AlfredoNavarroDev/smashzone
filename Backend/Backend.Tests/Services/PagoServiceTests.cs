@@ -38,6 +38,27 @@ public class PagoServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Crear_PagoConTarjetaExitoso_VoucherIncluyeSalaPaqueteYHorario()
+    {
+        var cliente = _t.AddUsuario("c@x.com");
+        var sala = _t.AddSala("Sala A");
+        var paquete = _t.AddPaquete("Paquete A", precio: 100);
+        var reserva = _t.AddReserva(cliente, sala, paquete, estado: "Pendiente");
+        var idTarjeta = _t.Db.MetodosPagos.Single(m => m.Nombre == "Tarjeta de Crédito/Débito").Id;
+
+        var voucher = await _sut.CrearAsync(
+            new CrearPagoDTO { IdReserva = reserva.Id, IdMetodoPago = idTarjeta, CulqiToken = "tkn_voucher" },
+            cliente.Id, actorEsStaffOAdmin: false);
+
+        // El frontend (VoucherDTO en api.types.ts) ya espera estos 4 campos en el voucher de pago;
+        // sin ellos el banner de éxito del pago renderiza "undefined" en vez del nombre real.
+        Assert.Equal("Sala A", voucher.Sala);
+        Assert.Equal("Paquete A", voucher.Paquete);
+        Assert.Equal(reserva.FechaHoraInicio, voucher.FechaHoraInicio);
+        Assert.Equal(reserva.FechaHoraFin, voucher.FechaHoraFin);
+    }
+
+    [Fact]
     public async Task Crear_PagoConTarjetaRechazado_ReservaSigueySinTokenLanza()
     {
         var cliente = _t.AddUsuario("c@x.com");

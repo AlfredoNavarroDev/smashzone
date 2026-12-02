@@ -22,6 +22,8 @@ public class PagoService(SmashZoneDbContext db, TimeProvider time, ICulqiClient 
         var reserva = await db.Reservas
             .Include(r => r.IdEstadoNavigation)
             .Include(r => r.IdClienteNavigation)
+            .Include(r => r.IdSalaNavigation)
+            .Include(r => r.IdPaqueteNavigation)
             .SingleOrDefaultAsync(r => r.Id == dto.IdReserva)
             ?? throw new NoEncontradoException("Reserva no encontrada.");
 
@@ -78,7 +80,9 @@ public class PagoService(SmashZoneDbContext db, TimeProvider time, ICulqiClient 
         {
             IdPago = pago.Id, IdReserva = reserva.Id, Monto = pago.Monto, MetodoPago = metodo.Nombre,
             Exitoso = pago.Exitoso, TransaccionRef = pago.TransaccionRef, FechaPago = pago.FechaPago!.Value,
-            EstadoReserva = ReservaService.EstadoConfirmada
+            EstadoReserva = ReservaService.EstadoConfirmada,
+            Sala = reserva.IdSalaNavigation.Nombre, Paquete = reserva.IdPaqueteNavigation.Nombre,
+            FechaHoraInicio = reserva.FechaHoraInicio, FechaHoraFin = reserva.FechaHoraFin
         };
     }
 
