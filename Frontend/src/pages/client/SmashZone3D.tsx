@@ -25,6 +25,7 @@ import {
 import { ApiDomainError } from '../../api/engine';
 import { tokenStorage } from '../../api/http';
 import { useAuth } from '../../context/useAuth';
+import { rutaInicioPorRol } from '../../router/rutas';
 import { listarSalas } from '../../api/salas';
 import { listarPaquetes } from '../../api/paquetes';
 import { listarInventario } from '../../api/inventario';
@@ -655,7 +656,7 @@ export const SmashZone3D: React.FC = () => {
                 padding: '0.45rem 0.85rem',
                 fontSize: '0.68rem',
               }}
-              onClick={() => navigate('/admin')}
+              onClick={() => navigate(rutaInicioPorRol(currentUser.rol))}
             >
               <Shield size={13} />
               {currentUser.rol === 'Admin' ? 'PANEL ADMIN →' : 'CONSOLA STAFF COMPLETA →'}
@@ -1612,7 +1613,7 @@ export const SmashZone3D: React.FC = () => {
                   style={{ width: '100%', padding: '0.65rem 1rem', fontSize: '0.78rem' }}
                   onClick={() => {
                     setAuthModalOpen(false);
-                    navigate('/admin');
+                    navigate(rutaInicioPorRol(currentUser.rol));
                   }}
                 >
                   <Shield size={14} />

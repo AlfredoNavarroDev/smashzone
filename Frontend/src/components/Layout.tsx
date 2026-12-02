@@ -36,7 +36,7 @@ export default function Layout() {
       {panelOperativo && !perfilAdmin && (
         <header className="topbar">
           <div className="topbar-left">
-            <NavLink to="/admin" className="brand" aria-label="SmashZone">
+            <NavLink to={admin ? '/admin' : staff ? '/admin/sesiones' : '/perfil'} className="brand" aria-label="SmashZone">
               <img className="brand-logo" src="/images/icon/image.png" alt="SmashZone" />
             </NavLink>
           </div>

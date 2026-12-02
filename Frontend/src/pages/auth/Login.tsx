@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import * as authApi from '../../api/auth'
 import { useAuth } from '../../context/useAuth'
+import { rutaInicioPorRol } from '../../router/rutas'
 import HammerTear from '../../components/ui/HammerTear'
 import type { PurchaseReturnState } from '../client/purchaseDraft'
 import { validarPasswordSegura } from '../../utils/passwordRules'
@@ -66,7 +67,7 @@ export default function Login({ initialMode = 'login' }: { initialMode?: AuthMod
         if (user.rol === 'Cliente') {
           navigate('/', { replace: true, state: clientReturnState })
         } else {
-          navigate(from ?? (user.rol === 'Admin' ? '/admin' : '/perfil'), { replace: true })
+          navigate(from ?? rutaInicioPorRol(user.rol), { replace: true })
         }
       }
     } catch (err) {
