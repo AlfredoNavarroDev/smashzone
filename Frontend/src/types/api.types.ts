@@ -188,6 +188,8 @@ export interface ReservaDetalleDTO {
   id: string; // GUID
   idCliente: string;
   nombreCliente?: string;
+  emailCliente?: string;
+  telefonoCliente?: string | null;
   idSala: number;
   nombreSala: string;
   idPaquete: number;

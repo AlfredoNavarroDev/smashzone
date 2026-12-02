@@ -36,6 +36,7 @@
 .admin-reservations .keltic-table a { color: #f5f3ef; font-weight: 700; text-decoration: none; }
 .admin-reservations .keltic-table a:hover { color: var(--brand-fire); }
 .admin-reservations-id { margin-top: 5px; color: #a49e97; font-size: .7rem; }
+.admin-reservations-contact { margin-top: 2px; color: #a49e97; font-size: .75rem; }
 .admin-reservations-package { margin-top: 4px; color: var(--brand-fire); font-size: .73rem; }
 .admin-reservations-mono, .admin-reservations-amount { font-family: var(--font-mono, monospace); }
 .admin-reservations-amount { color: var(--brand-fire) !important; font-weight: 700; white-space: nowrap; }

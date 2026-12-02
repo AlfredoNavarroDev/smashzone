@@ -105,6 +105,8 @@ export default function AdminSesiones() {
                   <Link to={`/admin/usuarios/${r.idCliente}`}>
                     {r.nombreCliente}
                   </Link>
+                  {r.emailCliente && <div className="admin-reservations-contact">{r.emailCliente}</div>}
+                  {r.telefonoCliente && <div className="admin-reservations-contact">{r.telefonoCliente}</div>}
                   <div className="admin-reservations-id">
                     #{r.id.slice(0, 8)}
                   </div>
