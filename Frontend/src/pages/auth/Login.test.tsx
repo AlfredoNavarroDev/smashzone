@@ -25,6 +25,7 @@ function renderLogin(login: AuthContextValue['login'], purchaseState?: object) {
           <Route path="/" element={<LandingDestination />} />
           <Route path="/perfil" element={<p>perfil</p>} />
           <Route path="/admin" element={<p>panel admin</p>} />
+          <Route path="/admin/sesiones" element={<p>gestion de reservas</p>} />
         </Routes>
       </MemoryRouter>
     </AuthContext.Provider>,
@@ -54,6 +55,34 @@ describe('Login', () => {
     await user.click(screen.getByRole('button', { name: 'Ingresar' }))
 
     expect(await screen.findByText('panel admin')).toBeInTheDocument()
+  })
+
+  it('un Staff va a su gestión de reservas, no a su perfil', async () => {
+    const user = userEvent.setup()
+    renderLogin(vi.fn().mockResolvedValue({ ...base, rol: 'Staff' }))
+
+    await user.type(screen.getByLabelText('Email'), 'a@x.com')
+    await user.type(screen.getByLabelText('Contraseña'), 'Password1!')
+    await user.click(screen.getByRole('button', { name: 'Ingresar' }))
+
+    expect(await screen.findByText('gestion de reservas')).toBeInTheDocument()
+  })
+
+  it('un Staff con sesión que abre /login va a su gestión de reservas', () => {
+    const staff = { ...base, rol: 'Staff' as const }
+    render(
+      <AuthContext.Provider value={{ ...ctx(vi.fn()), usuario: staff, isAuthenticated: true }}>
+        <MemoryRouter initialEntries={['/login']}>
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route path="/perfil" element={<p>perfil</p>} />
+            <Route path="/admin/sesiones" element={<p>gestion de reservas</p>} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    )
+
+    expect(screen.getByText('gestion de reservas')).toBeInTheDocument()
   })
 
   it('un Cliente sin selección vuelve a las cámaras de la landing', async () => {
