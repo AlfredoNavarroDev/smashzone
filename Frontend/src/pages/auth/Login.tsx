@@ -24,7 +24,7 @@ export default function Login({ initialMode = 'login' }: { initialMode?: AuthMod
   const [error, setError] = useState('')
   const [cargando, setCargando] = useState(false)
 
-  if (isAuthenticated && usuario) return <Navigate to={usuario.rol === 'Admin' ? '/admin' : usuario.rol === 'Cliente' ? '/' : '/perfil'} state={usuario.rol === 'Cliente' ? clientReturnState : undefined} replace />
+  if (isAuthenticated && usuario) return <Navigate to={usuario.rol === 'Cliente' ? '/' : rutaInicioPorRol(usuario.rol)} state={usuario.rol === 'Cliente' ? clientReturnState : undefined} replace />
 
   const update = (field: keyof typeof form) => (event: ChangeEvent<HTMLInputElement>) => {
     setForm((current) => ({ ...current, [field]: event.target.value }))

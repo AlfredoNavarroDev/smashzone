@@ -63,6 +63,44 @@ describe('Perfil - cambiar contraseña', () => {
   })
 })
 
+describe('Perfil - accesos del Staff', () => {
+  const staff: Usuario = { ...cliente, id: 'usr-staff-002', nombre: 'Sofía', rol: 'Staff' }
+
+  function renderPerfilStaff() {
+    return render(
+      <AuthContext.Provider value={{ ...ctx(), usuario: staff, login: async () => staff }}>
+        <MemoryRouter initialEntries={['/perfil']}>
+          <Routes>
+            <Route path="/perfil" element={<Perfil />} />
+            <Route path="/admin/sesiones" element={<p>gestion de reservas</p>} />
+            <Route path="/" element={<p>landing</p>} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    )
+  }
+
+  it('lleva al Staff a su gestión de reservas', async () => {
+    const user = userEvent.setup()
+    renderPerfilStaff()
+    await user.click(screen.getByRole('button', { name: /Ir a gestión de reservas/ }))
+    expect(await screen.findByText('gestion de reservas')).toBeInTheDocument()
+  })
+
+  it('lleva al Staff a la landing', async () => {
+    const user = userEvent.setup()
+    renderPerfilStaff()
+    await user.click(screen.getByRole('button', { name: /Ir a la landing/ }))
+    expect(await screen.findByText('landing')).toBeInTheDocument()
+  })
+
+  it('el Cliente no ve los accesos del panel', () => {
+    renderPerfil()
+    expect(screen.queryByRole('button', { name: /Ir a gestión de reservas/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Ir a la landing/ })).toBeNull()
+  })
+})
+
 describe('Perfil flotante', () => {
   it('redirige la ruta directa del cliente a la landing', async () => {
     render(
