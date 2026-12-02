@@ -166,6 +166,10 @@ export default function Perfil({ embedded = false, onClose }: { embedded?: boole
               <div><dt><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2" /><path d="M10 18h4" /></svg> Teléfono</dt><dd>{usuario?.telefono || 'Sin registrar'}</dd></div>
             </dl>
             <button className="perfil-security" type="button" onClick={() => cambiarVista('clave')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" /></svg><span><strong>Contraseña</strong><small>Cambiar clave de acceso</small></span><span className="perfil-security-arrow" aria-hidden="true">↗</span></button>
+            {tienePanel && <div className="perfil-actions perfil-shortcuts">
+              <button className="perfil-action-primary" type="button" onClick={() => navigate(rutaInicioPorRol(usuario?.rol))}>{esAdmin ? 'Ir al panel admin' : 'Ir a gestión de reservas'} <span aria-hidden="true">↗</span></button>
+              <button className="perfil-action-secondary" type="button" onClick={() => navigate('/')}>Ir a la landing <span aria-hidden="true">↗</span></button>
+            </div>}
           </div>}
 
           {vista === 'editar' && <form className="perfil-form" onSubmit={guardar}>
