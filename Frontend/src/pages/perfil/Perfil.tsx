@@ -4,6 +4,7 @@ import { X } from 'lucide-react'
 import ShardIconLink from '../../components/ui/ShardIconLink'
 import * as authApi from '../../api/auth'
 import { useAuth } from '../../context/useAuth'
+import { rutaInicioPorRol } from '../../router/rutas'
 import CRTWarp from '../../components/ui/CRTWarp'
 import { validarPasswordSegura } from '../../utils/passwordRules'
 import './Perfil.css'
@@ -65,6 +66,7 @@ export default function Perfil({ embedded = false, onClose }: { embedded?: boole
   const nombreCompleto = [usuario?.nombre, usuario?.apellido].filter(Boolean).join(' ') || 'Mi cuenta'
   const tituloVista = vista === 'datos' ? nombreCompleto : vista === 'editar' ? 'Editar perfil' : 'Contraseña'
   const esAdmin = usuario?.rol?.toLowerCase() === 'admin'
+  const tienePanel = esAdmin || usuario?.rol === 'Staff'
 
   function cambiarVista(siguiente: 'datos' | 'editar' | 'clave') {
     if (siguiente === 'editar') setDatos({ nombre: usuario?.nombre ?? '', apellido: usuario?.apellido ?? '', telefono: usuario?.telefono ?? '' })
@@ -135,8 +137,8 @@ export default function Perfil({ embedded = false, onClose }: { embedded?: boole
       </div>}
       <div className="perfil-shell">
       {embedded && onClose && <button className="perfil-overlay-close" type="button" onClick={onClose} aria-label="Cerrar perfil"><X size={20} /><span>Cerrar perfil</span></button>}
-      <nav className="perfil-navigation" aria-label={esAdmin ? 'Regresar' : 'Sesión'}>
-        {esAdmin ? <ShardIconLink className="perfil-back" to="/admin" label="Volver al panel" direction="left">{null}</ShardIconLink> :
+      <nav className="perfil-navigation" aria-label={tienePanel ? 'Regresar' : 'Sesión'}>
+        {tienePanel ? <ShardIconLink className="perfil-back" to={rutaInicioPorRol(usuario?.rol)} label="Volver al panel" direction="left">{null}</ShardIconLink> :
           <button className="shard-icon-link perfil-back" type="button" aria-label="Cerrar sesión" onClick={() => { logout(); navigate('/', { replace: true }) }}>
             <span className="shard-icon-wash" aria-hidden="true" />
             <svg className="shard-icon-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 4H4v16h6M9 12h12m-4-4 4 4-4 4" /></svg>
