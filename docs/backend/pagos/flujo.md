@@ -67,7 +67,13 @@
    estado real de la reserva — es correcto porque es el único desenlace
    posible al llegar aquí, pero significa que el DTO no refleja el estado
    post-si acaso `AplicarConfirmacionPorPagoAsync` cambiara de
-   comportamiento a futuro).
+   comportamiento a futuro). También popula `Sala`, `Paquete`,
+   `FechaHoraInicio` y `FechaHoraFin` leyendo
+   `reserva.IdSalaNavigation`/`IdPaqueteNavigation` — por eso el `query`
+   de la reserva en el paso 1 incluye esos dos `Include` además de
+   `IdEstadoNavigation`/`IdClienteNavigation`. Sin ellos, el frontend
+   (que ya espera estos cuatro campos, ver
+   `docs/frontend/smashzone-3d/flujo.md`) los recibía `undefined`.
 
 ## Acoplamiento con el módulo `reservas`
 

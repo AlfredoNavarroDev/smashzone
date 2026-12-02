@@ -29,3 +29,17 @@ tengan sentido. Comparte las entidades `Usuario`/`Role` con `usuarios` y
   `validacion.md`) — si el equipo decide agregar límites (p.ej. longitud
   máxima de `Texto`) no hay un lugar ya establecido más que crear uno
   nuevo en `Backend/Validators/`.
+- **`AdminSeeder.SeedAsync` ya no está limitado a Development** (desde
+  `bb9ac72`, ver `flujo.md`) — corre en cualquier entorno, incluida
+  producción, con la misma lógica "idempotente" que fuerza rol Admin,
+  `Activo = true` y **reescribe el hash de password** del usuario con el
+  email de `SeedAdmin:Email` en cada arranque de la API. Si alguien
+  configurara esas dos variables en el entorno de producción (por
+  ejemplo, copiando `.env` de un entorno de staging) el admin de
+  producción quedaría con la password de esa configuración en el
+  siguiente restart, sin aviso aparte del warning de log si la BD aún no
+  existe. No se encontró ningún guard adicional (flag, confirmación,
+  entorno permitido) para este caso — gap abierto, no se pudo confirmar
+  si fue una decisión deliberada o un efecto secundario de "integrar
+  landing y paneles con datos reales" (el commit no lo menciona en su
+  mensaje).

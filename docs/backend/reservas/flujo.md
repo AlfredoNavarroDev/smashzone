@@ -36,19 +36,25 @@ Orden real de validación (`Services/ReservaService.cs:35-102`):
    se persiste atómico en ese único call.
 10. Recarga la reserva completa (`CargarConEstado`) para mapear el DTO
     de respuesta — necesario porque el insert inicial no tiene las
-    navegaciones (`IdEstadoNavigation`, etc.) cargadas.
+    navegaciones (`IdEstadoNavigation`, `IdClienteNavigation`,
+    `IdSalaNavigation`, `IdPaqueteNavigation`) cargadas. Desde
+    `ReservaService.cs:209` `CargarConEstado` también incluye
+    `IdClienteNavigation`, así que el `ReservaDetalleDTO` de respuesta
+    trae `NombreCliente`/`EmailCliente`/`TelefonoCliente` del cliente
+    dueño, no solo del actor que hizo la petición (relevante cuando
+    Staff/Admin crea la reserva a nombre de otro usuario, punto 1).
 
 ## `PUT /api/reservas/{id}/estado` → `ReservaService.CambiarEstadoAsync`
 
-1. Carga la reserva; si el actor no es Staff/Admin y no es el dueño →
-   `404 NoEncontradoException` (nunca `403`, para no revelar que la
-   reserva existe si es de otro cliente).
+1. Carga la reserva (`ReservaService.cs:129-131`); si el actor no es
+   Staff/Admin y no es el dueño → `404 NoEncontradoException` (nunca
+   `403`, para no revelar que la reserva existe si es de otro cliente).
 2. `Confirmada` como destino siempre es `400` — no se puede alcanzar por
    este endpoint, solo automáticamente vía pago exitoso
    (`AplicarConfirmacionPorPagoAsync`, abajo).
 3. Si el estado actual ya es `Completada` o `Cancelada` (terminal),
    cualquier transición es `400`.
-4. Máquina de transiciones válidas (`ReservaService.cs:139-146`):
+4. Máquina de transiciones válidas (`ReservaService.cs:140-147`):
 
    ```
    Pendiente   → Cancelada
@@ -71,7 +77,7 @@ Orden real de validación (`Services/ReservaService.cs:35-102`):
    cliente — solo se registra el usuario cuando actúa Staff/Admin) y
    hace un solo `SaveChangesAsync()`.
 8. Recarga la entidad para el DTO de respuesta — comentario explícito
-   en el código (`ReservaService.cs:166-167`) sobre por qué: el
+   en el código (`ReservaService.cs:167-168`) sobre por qué: el
    `EstadosAsync()` interno usa `AsNoTracking()`, así que no actualiza
    el identity map y la entidad en memoria quedaría con la navegación
    de estado vieja si no se recarga.
@@ -93,9 +99,13 @@ estado): solo aplica si la reserva está en `Pendiente`; si no,
 
 Cliente: solo sus propias reservas. Staff/Admin: todas, con filtro
 opcional `?estado=` exacto por nombre. Incluye siempre
-`IdEstadoNavigation`, `IdSalaNavigation`, `IdPaqueteNavigation` y
-`DetallesReservaExtras.IdItemExtraNavigation` — una sola consulta,
-ordenada por `FechaCreacion` descendente.
+`IdClienteNavigation`, `IdEstadoNavigation`, `IdSalaNavigation`,
+`IdPaqueteNavigation` y `DetallesReservaExtras.IdItemExtraNavigation` —
+una sola consulta, ordenada por `FechaCreacion` descendente. El
+`Include(IdClienteNavigation)` se agregó en `c8d135c` junto con los
+campos `NombreCliente`/`EmailCliente`/`TelefonoCliente` del DTO —
+antes de ese fix el listado no cargaba el cliente y esos campos salían
+vacíos en todas las filas.
 
 ## `GET /api/reservas/{id}/historial`
 

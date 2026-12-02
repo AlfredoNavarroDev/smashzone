@@ -29,3 +29,7 @@ Este módulo no define sus propios DTOs de catálogo — reutiliza `Reserva` y
 Es el único endpoint del controller. La autorización por rol real
 (Cliente dueño vs Staff/Admin) ocurre **dentro** del service, no en el
 atributo del controller — ver `flujo.md`.
+
+`VoucherDTO` incluye, además de los datos del pago, `Sala`, `Paquete`,
+`FechaHoraInicio` y `FechaHoraFin` de la reserva pagada — el frontend los
+usa directo en el banner de éxito (`docs/frontend/smashzone-3d/flujo.md`).

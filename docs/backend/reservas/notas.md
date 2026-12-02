@@ -32,14 +32,14 @@
   "reutiliza el patrón `PaginadoDTO<T>` ya usado en
   `AdminUsuariosController`" para este endpoint — la implementación
   final devuelve `List<ReservaDetalleDTO>` plano, sin paginar
-  (`ReservasController.cs:27-29`, `ReservaService.cs:112-124`). Ni el
+  (`ReservasController.cs:27-29`, `ReservaService.cs:112-125`). Ni el
   código ni `docs/api-contracts.md` reflejan esa intención del spec;
   es drift entre el diseño aprobado y lo implementado, no documentado
   en ningún lado hasta ahora.
 - `MontoTotal` (en `Reserva`) y `Subtotal` (en `DetallesReservaExtra`)
   son columnas SQL Server calculadas (`HasComputedColumnSql`,
   `SmashZoneDbContext.cs:50-52` y `:190-192`) — el `AutoMapper`
-  (`ReservaProfile.cs:15` y `:20`) las recalcula en C# con la misma
+  (`ReservaProfile.cs:18` y `:23`) las recalcula en C# con la misma
   fórmula exacta en vez de leer el valor ya calculado por la base. Es
   deliberado y no causa drift porque la fórmula es idéntica en ambos
   lados, pero el cálculo existe por duplicado.

@@ -27,6 +27,10 @@
   esperadas (creación + `Pendiente→Confirmada`).
 - `Crear_ReservaNoPendiente_LanzaConflicto`: reserva ya `Confirmada` →
   `409`.
+- `Crear_PagoConTarjetaExitoso_VoucherIncluyeSalaPaqueteYHorario`: el
+  `VoucherDTO` devuelto trae `Sala`, `Paquete`, `FechaHoraInicio` y
+  `FechaHoraFin` de la reserva pagada — regresión del bug donde el
+  frontend recibía estos campos `undefined` contra el backend real.
 
 ## `Services/CulqiClientTests.cs`
 

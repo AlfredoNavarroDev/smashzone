@@ -22,7 +22,7 @@
   caso adversarial explícito: limpia el `ChangeTracker` a mitad de
   prueba para forzar que el DTO de respuesta solo pueda ser correcto si
   el service recarga la entidad (prueba directamente el comentario de
-  `ReservaService.cs:166-167`).
+  `ReservaService.cs:167-168`).
 - `CambiarEstado_ClienteCancelaReservaAjena_LanzaNoEncontrado` — 404,
   no 403, sobre reserva de otro cliente.
 - `CambiarEstado_ClienteIntentaEnProceso_LanzaReglaNegocio` — transición
@@ -51,6 +51,13 @@ Comparte archivo con integración de `pagos` (el fixture siembra
 módulo:
 - `PostReservas_SinToken_Da401`.
 - `PostReservas_ComoCliente_Da201_YGetPropia_Da200` — camino feliz HTTP.
+- `PostReservas_IncluyeNombresDeSalaPaqueteYDatosDelCliente` (agregado
+  en `c8d135c`) — verifica a nivel HTTP que tanto la respuesta de
+  `POST /api/reservas` como la fila correspondiente de
+  `GET /api/reservas` traen `NombreSala`, `NombrePaquete`,
+  `NombreCliente` (`"Nombre Apellido"`), `EmailCliente` y
+  `TelefonoCliente` poblados — cubre tanto `CrearAsync` como
+  `ListarAsync`.
 - `GetHistorial_ComoCliente_Da403` — confirma que el atributo de rol en
   el endpoint de historial sí se aplica a nivel HTTP, no solo en el
   service.

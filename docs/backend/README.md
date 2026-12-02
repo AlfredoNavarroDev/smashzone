@@ -53,9 +53,22 @@ silenciarlo.
   por todas las unidades, inyectado `AddScoped`.
 - **CORS:** un único default policy abierto a los orígenes de
   `Cors:Origins` (default `http://localhost:5173`, el puerto de Vite).
-- **Seed de datos:** `AdminSeeder.SeedAsync` corre **solo** en
-  `Environment.Development` (`Program.cs`), nunca en producción ni en los
-  tests de integración (`ApiFactory` no lo invoca).
+- **Seed de datos:** `AdminSeeder.SeedAsync` (`Program.cs:92`) corre en
+  **todos** los entornos, incluida producción — desde `bb9ac72`
+  (2026-11-30) ya no está condicionado a `Environment.Development` (antes
+  sí lo estaba). Solo actúa si `SeedAdmin:Email`/`SeedAdmin:Password`
+  están configurados; en los tests de integración `ApiFactory` fija esas
+  dos variables a `""` explícitamente para que el seeder nunca corra ahí,
+  así que el cambio de entorno no afecta a los tests. Ver
+  `admin-usuarios/flujo.md` y `admin-usuarios/notas.md` para el detalle y
+  el riesgo que esto abre en producción.
+- **Conexión a BD con reintentos:** `AddDbContext` (`Program.cs:18-21`)
+  configura `EnableRetryOnFailure(maxRetryCount: 6, maxRetryDelay: 10s)`
+  sobre `UseSqlServer` — agregado en `07b5f82` (2026-12-01) porque Azure
+  SQL serverless pausa la BD sin uso y la primera conexión al despertarla
+  fallaba. Afecta a toda unidad que dependa de `SmashZoneDbContext`, no
+  solo al arranque: cualquier query que dispare el "despertar" de la BD
+  reintenta hasta 6 veces con backoff antes de propagar el error.
 - **Reloj:** `TimeProvider.System` registrado `AddSingleton` — las
   unidades que necesitan "ahora" (p. ej. `reservas`) lo inyectan en vez de
   usar `DateTime.Now`/`UtcNow` directo, para poder controlarlo en tests.
@@ -75,6 +88,13 @@ silenciarlo.
   `AdminUsuariosController` — devuelve una `List<ReservaDetalleDTO>`
   plana. Ni el código ni `docs/api-contracts.md` reflejan la intención
   original del spec. Ver `reservas/notas.md`.
+- **`admin-usuarios`: `AdminSeeder.SeedAsync` ya corre en todos los
+  entornos**, no solo en Development (desde `bb9ac72`) — si
+  `SeedAdmin:Email`/`SeedAdmin:Password` llegaran a estar configurados en
+  producción, el seeder fuerza rol Admin y **reescribe el hash de
+  password** de esa cuenta en cada arranque, sin ningún guard adicional
+  por entorno. No afecta a los tests de integración (`ApiFactory` fija
+  esas variables a `""`). Ver `admin-usuarios/notas.md`.
 - **`pagos`: sin idempotencia/retry controlado** — dos intentos de pago
   concurrentes sobre la misma reserva pueden ambos cobrar en Culqi (sin
   lock ni `Idempotency-Key`). El CHECK constraint de integridad de pago

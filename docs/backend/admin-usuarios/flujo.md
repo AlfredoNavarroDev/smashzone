@@ -63,15 +63,22 @@ JWT sigue siendo válido hasta que expira (ver módulo `auth`); solo bloquea
 acciones que vuelvan a consultar `Activo` en BD. No hay revocación de
 tokens en este proyecto.
 
-## `AdminSeeder.SeedAsync` (arranque, solo Development)
+## `AdminSeeder.SeedAsync` (arranque, todos los entornos)
 
-No es un endpoint — corre una vez en `Program.cs` (`if
-(app.Environment.IsDevelopment())`), antes de `app.Run()`. Solo actúa si
-`SeedAdmin:Email` y `SeedAdmin:Password` están configurados (user-secrets
-o variables de entorno — nunca en el repo). Si el rol `Admin` no existe
-aún en `Roles` (BD sin el script aplicado), sale en silencio (`return`).
-Si el usuario con ese email no existe, lo crea; si existe, le **fuerza**
-rol Admin, `Activo = true` y reescribe el hash de password — es
-idempotente y "repara" la cuenta admin de desarrollo en cada arranque.
-Cualquier excepción (BD no creada) se loguea como warning y no impide que
-la API arranque.
+No es un endpoint — corre una vez en `Program.cs:92`, antes de
+`app.Run()`. **Desde `bb9ac72` (2026-11-30) ya no está condicionado a
+`app.Environment.IsDevelopment()`** — antes vivía dentro de ese `if`
+(junto a `app.MapOpenApi()`), ahora corre incondicionalmente en
+cualquier entorno, incluida producción. Solo actúa si `SeedAdmin:Email`
+y `SeedAdmin:Password` están configurados (user-secrets o variables de
+entorno — nunca en el repo); en los tests de integración, `ApiFactory`
+los fija explícitamente a `""` para que el seeder nunca corra ahí
+(`AuthEndpointsTests.cs:39-40`), así que esta unidad de test es
+independiente del cambio de entorno. Si el rol `Admin` no existe aún en
+`Roles` (BD sin el script aplicado), sale en silencio (`return`). Si el
+usuario con ese email no existe, lo crea; si existe, le **fuerza** rol
+Admin, `Activo = true` y reescribe el hash de password — es idempotente
+y "repara" la cuenta admin en cada arranque, ahora también en
+producción si esas dos variables llegaran a estar configuradas ahí (ver
+`notas.md`). Cualquier excepción (BD no creada) se loguea como warning
+y no impide que la API arranque.
